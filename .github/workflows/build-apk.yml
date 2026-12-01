@@ -20,7 +20,7 @@ jobs:
   apk:
     name: Build arm64 APK
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
 
@@ -49,6 +49,16 @@ jobs:
       - name: Write local.properties
         working-directory: app/android
         run: printf 'sdk.dir=%s\nflutter.sdk=%s\n' "$ANDROID_HOME" "$FLUTTER_ROOT" > local.properties
+
+      - name: Extra host tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xz-utils cpio unzip rsync
+
+      - name: Build runtime (Ubuntu base + Node + DSH, arm64-v8a)
+        timeout-minutes: 120
+        run: bash runtime/build-runtime.sh arm64-v8a
+
+      - name: Show runtime manifest
+        run: ls -la runtime/out/arm64-v8a/assets/runtime/ || true
 
       - name: Build APK (side build, installs next to the official app)
         run: |
