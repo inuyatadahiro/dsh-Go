@@ -69,10 +69,10 @@ jobs:
       - name: Show runtime manifest
         run: ls -la runtime/out/arm64-v8a/assets/runtime/ || true
 
-      - name: Build APK (side build, installs next to the official app)
+      - name: Build APK (Tobimaru)
         run: |
           chmod +x tooling/build-apk.sh
-          tooling/build-apk.sh -f arm64 --side --no-companion --no-star
+          tooling/build-apk.sh -f arm64 --no-companion --no-star
 
       - name: List output
         if: always()
