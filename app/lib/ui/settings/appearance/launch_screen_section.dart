@@ -32,7 +32,6 @@ import '../../common/pressable.dart';
 import '../../launch/launch_editor_page.dart';
 import '../../launch/launch_overlay.dart';
 import '../../launch/launch_preview_page.dart';
-import '../../launch/whale_painter.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
 import '../settings_widgets.dart';
@@ -349,7 +348,7 @@ class _Screen extends StatelessWidget {
   }
 }
 
-/// The default launch screen at rest (the whale's last frame: the mark above the wordmark), in
+/// The default launch screen at rest (the mark above the wordmark), in
 /// the system's mode (the launch window follows the system, not the app's own setting).
 class _DefaultMini extends StatefulWidget {
   const _DefaultMini();
@@ -359,35 +358,20 @@ class _DefaultMini extends StatefulWidget {
 }
 
 class _DefaultMiniState extends State<_DefaultMini> {
-  WhaleScene? _scene;
-
-  @override
-  void dispose() {
-    _scene?.dispose();
-    super.dispose();
-  }
-
+  // 默认画面现在是打包进来的启动动图（lib/launch/default_launch.dart），
+  // 这里只画同款底色，不再有内置动画可预览。
   @override
   Widget build(BuildContext context) {
     final dark = MediaQuery.platformBrightnessOf(context) == Brightness.dark;
-    if (_scene?.dark != dark) {
-      _scene?.dispose();
-      _scene = WhaleScene(dark: dark, text: Theme.of(context).textTheme.bodyMedium);
-    }
     return _Screen(
       child: ColoredBox(
         color: dark ? LaunchColors.nightTop : LaunchColors.mistTop,
         child: LayoutBuilder(
-          builder: (context, constraints) => CustomPaint(
-            size: constraints.biggest,
-            painter: WhalePainter(
-              scene: _scene!,
-              cover: Rect.fromCenter(
-                center: constraints.biggest.center(Offset.zero),
-                width: LaunchMotion.iconSize,
-                height: LaunchMotion.iconSize,
-              ),
-              progress: const AlwaysStoppedAnimation(1),
+          builder: (context, constraints) => Center(
+            child: SizedBox(
+              width: LaunchMotion.iconSize,
+              height: LaunchMotion.iconSize,
+              child: const SizedBox.expand(),
             ),
           ),
         ),
