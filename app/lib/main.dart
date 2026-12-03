@@ -9,6 +9,7 @@ import 'app.dart';
 import 'dev/frame_probe.dart';
 import 'diagnostics/app_error_log.dart';
 import 'feel/feel.dart';
+import 'launch/default_launch.dart';
 import 'launch/launch_state.dart';
 import 'links/page_links.dart' show registerPageLink, tavernPageLink;
 import 'runtime/local_paths.dart';
@@ -28,6 +29,8 @@ Future<void> _startApp() async {
   appErrorCapture.install();
   // The first frame is already in the chosen language (设置 → 语言), and is the launch
   // window's own picture (启动画面, lib/launch/launch_state.dart).
+  // Tobimaru 的启动动图：第一次启动时落成「自定义启动画面」，之后走原有通路。
+  await seedDefaultLaunchScreen();
   await Future.wait([AppLanguageController.load(), LaunchController.begin(), LocalPaths.load()]);
   // MIT / OFL notices must ship with the APK, not just the sources.
   // 声音与触感: the stored choices and the sounds, off the first frame's path.
