@@ -173,6 +173,8 @@ flutter:
     - assets/whale/
     # The tavern's own sample card (林晚), offered on its empty home.
     - assets/tavern/
+    # Tobimaru 的启动动图（lib/launch/default_launch.dart）。
+    - assets/launch/
     # Engine-side subscription sign-in, copied by runtime/AppAuthGuest.kt.
     - assets/engine/auth/
     - assets/engine/auth/siwc/
