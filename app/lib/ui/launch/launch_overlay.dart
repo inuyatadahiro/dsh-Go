@@ -1,6 +1,6 @@
 // 启动画面: the layer over the whole app at a cold start (lib/launch/launch_state.dart has the
 // story). Its first frame is the system's launch picture redrawn pixel for pixel; then a small
-// whale leaps out of the water and becomes the mark (lib/launch/whale_motion.dart), or the user's
+// the user's own picture (启动画面), or the mark alone
 // own launch screen fades in and plays once. Once that has played and the app is usable, the whole
 // layer fades away; a tap ends it at any moment.
 
@@ -18,12 +18,10 @@ import '../../launch/custom_launch.dart';
 import '../../launch/launch_media.dart';
 import '../../launch/launch_motion.dart';
 import '../../launch/launch_state.dart';
-import '../../launch/whale_motion.dart';
 import '../../runtime/runtime_bridge.dart';
 import '../../runtime/runtime_state.dart';
 import '../../state/app_info.dart';
 import '../theme/theme.dart';
-import 'whale_painter.dart';
 
 /// Where the launch screen goes: over everything in the app (MaterialApp.builder), for as long
 /// as [LaunchController.active] has one. Always in the tree, so the app under it keeps its place.
@@ -144,22 +142,18 @@ class LaunchOverlay extends StatefulWidget {
   /// The layer's tap target (a tap skips the launch screen).
   static const skipKey = ValueKey('launch-skip');
 
-  /// The default motion's canvas (lib/ui/launch/whale_painter.dart).
-  static const whaleKey = ValueKey('launch-whale');
-
   @override
   State<LaunchOverlay> createState() => _LaunchOverlayState();
 }
 
 class _LaunchOverlayState extends State<LaunchOverlay> with TickerProviderStateMixin {
-  late final AnimationController _play = AnimationController(vsync: this, duration: WhaleMotion.total);
+  bool _motionDone = false;
   late final AnimationController _custom = AnimationController(vsync: this, duration: LaunchMotion.customIn);
   late final AnimationController _leave = AnimationController(vsync: this, duration: LaunchMotion.leave);
   late final Animation<double> _shown = ReverseAnimation(CurvedAnimation(parent: _leave, curve: AppMotion.std));
   late final Animation<double> _customShown = CurvedAnimation(parent: _custom, curve: AppMotion.std);
   bool _mediaPlaying = false;
   bool _hushed = false;
-  WhaleScene? _whale;
 
   LaunchController get _c => widget.controller;
 
@@ -188,10 +182,8 @@ class _LaunchOverlayState extends State<LaunchOverlay> with TickerProviderStateM
   @override
   void dispose() {
     _c.removeListener(_sync);
-    _play.dispose();
     _custom.dispose();
     _leave.dispose();
-    _whale?.dispose();
     super.dispose();
   }
 
@@ -213,14 +205,20 @@ class _LaunchOverlayState extends State<LaunchOverlay> with TickerProviderStateM
       case LaunchPhase.playing:
         if (_c.showsCustom) {
           _startCustom();
-        } else if (!_reduced && !_play.isAnimating && _play.value == 0) {
-          unawaited(_play.forward().then((_) => _c.motionDone()));
-          // Felt and heard on the whale's timeline (whale_motion.dart), once: a layer remounted
-          // mid-motion plays the picture again, not the haptic and sound.
+        } else if (!_reduced && !_motionDone) {
+          // 默认启动画面已换成自定义动图（lib/launch/default_launch.dart）。这里是没有自定义
+          // 画面时的兜底：让首帧稳住一会儿，再把画面交给页面。
+          _motionDone = true;
           if (!_c.launchFelt) {
             _c.launchFelt = true;
             unawaited(Feel.launch());
           }
+          unawaited(Future<void>.delayed(
+            const Duration(milliseconds: 600),
+            () {
+              if (mounted) _c.motionDone();
+            },
+          ));
         }
       case LaunchPhase.leaving:
         if (_leave.isAnimating || _leave.isCompleted) break;
@@ -238,7 +236,7 @@ class _LaunchOverlayState extends State<LaunchOverlay> with TickerProviderStateM
   /// Gone before the motion was over (a tap, a preview closed): the launch sound and haptic go
   /// with the picture they belong to. After the motion the sound's tail may ring out.
   void _hush() {
-    if (_hushed || !_c.launchFelt || _play.value >= 1) return;
+    if (_hushed || !_c.launchFelt || _motionDone) return;
     _hushed = true;
     Feel.hush(Cue.launch);
   }
@@ -260,8 +258,8 @@ class _LaunchOverlayState extends State<LaunchOverlay> with TickerProviderStateM
         },
       );
       unawaited(_custom.forward());
-      // No launch haptic or sound: both are timed to the whale's splashes and landing, which a
-      // picture of the person's own doesn't have; a clip brings its own sound.
+      // No launch haptic or sound: a picture of the person's own has no beat to time them to;
+      // a clip brings its own sound.
     }
   }
 
@@ -286,16 +284,8 @@ class _LaunchOverlayState extends State<LaunchOverlay> with TickerProviderStateM
     final leaving = _c.phase == LaunchPhase.leaving;
     final cover = _c.phase == LaunchPhase.cover;
     final custom = _c.custom;
-    // The default motion, once the system has handed over: the whale. Before it, with 减少动画, or
-    // under the user's own picture: the system's icon, still.
-    final whale = !cover && !_c.showsCustom && !reduced;
-    final scene = whale
-        ? (_whale ??= WhaleScene(
-            dark: snapshot.dark,
-            icon: _c.systemIcon ? snapshot.icon : null,
-            text: Theme.of(context).textTheme.bodyMedium,
-          ))
-        : null;
+    // The mark, still: the system's icon before hand-over, after it, and under the person's own
+    // picture (which takes its place instead).
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: dshSystemOverlay(snapshot.dark ? Brightness.dark : Brightness.light),
       child: IgnorePointer(
@@ -318,14 +308,6 @@ class _LaunchOverlayState extends State<LaunchOverlay> with TickerProviderStateM
                     fit: StackFit.expand,
                     children: [
                       LaunchBackground(snapshot: snapshot),
-                      if (scene != null)
-                        RepaintBoundary(
-                          child: CustomPaint(
-                            key: LaunchOverlay.whaleKey,
-                            painter: WhalePainter(scene: scene, cover: square, progress: _play),
-                          ),
-                        )
-                      else
                         LaunchMark(
                           snapshot: snapshot,
                           icon: square,
