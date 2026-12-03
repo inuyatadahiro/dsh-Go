@@ -64,6 +64,10 @@ jobs:
 
       - name: Build runtime (Ubuntu base + Node + DSH, arm64-v8a)
         timeout-minutes: 120
+        env:
+          # 镜像会清掉被替代的包版本；每次从 InRelease 索引重新解析 Ubuntu 包，
+          # 避免 runtime/locks 里的旧版本号变成 404。
+          UPDATE_DEB_LOCK: '1'
         run: bash runtime/build-runtime.sh arm64-v8a
 
       - name: Show runtime manifest
