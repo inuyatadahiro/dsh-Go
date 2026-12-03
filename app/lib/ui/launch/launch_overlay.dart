@@ -222,7 +222,6 @@ class _LaunchOverlayState extends State<LaunchOverlay> with TickerProviderStateM
         }
       case LaunchPhase.leaving:
         if (_leave.isAnimating || _leave.isCompleted) break;
-        _play.stop();
         _hush();
         if (_reduced) {
           _c.gone();
