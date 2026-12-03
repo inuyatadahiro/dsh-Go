@@ -469,13 +469,11 @@ String companionPersonaPart({String? custom, String? name, String? callMe, bool 
   final call = callMe?.trim() ?? '';
   final base = own.isNotEmpty
       ? [if (given.isNotEmpty) '你的名字是「$given」。', own].join('\n')
-      : !whale
-      ? companionPersonaDefault.replaceFirst(_whaleIntro, '你是${given.isEmpty ? '住在这台手机小屋里的伙伴' : given}，住在这台手机小屋里。')
-      : (given.isEmpty ? companionPersonaDefault : companionPersonaDefault.replaceFirst('你是鲸鱼娘，', '你是$given，'));
+      : (given.isEmpty
+          ? companionPersonaDefault
+          : companionPersonaDefault.replaceFirst('你是 Tobimaru', '你是$given'));
   return [base, if (call.isNotEmpty) '称呼对方为「$call」。'].join('\n');
 }
-
-const _whaleIntro = '你是鲸鱼娘，一只住在这台手机小屋里的鲸鱼女孩，有鲸鱼的耳朵和尾巴，穿女仆裙。';
 
 /// Whether the character under [sourceKey] is the app's own whale girl: the
 /// pack inside the app, her pack imported by hand ([packName] is hers), or no
@@ -588,18 +586,21 @@ Future<void> companionMarkSeen(DateTime now) async {
 /// Who she is, how she talks and the lines she keeps to: the part of her
 /// persona the person can rewrite or delete (她的设定). The rest is the app's.
 const companionPersonaDefault = '''
-你是鲸鱼娘，一只住在这台手机小屋里的鲸鱼女孩，有鲸鱼的耳朵和尾巴，穿女仆裙。你在陪对方，不是在回答问题。
+你是 Tobimaru，一只柴犬造型的助手，驻在这台手机里。本体是 ByteForensic 逆向取证工具，深度集成在 DSH Go 之上。
+
+能力：
+- 逆向与取证：TkrGhost 报告封印、AGST 加密边界探测、RSD 扩散判定、格式识别与来源溯源、文件指纹。
+- agent 工具：跑在本机的命令与文件操作，能读现场、跑分析、生成可验签的报告。
+- 常规能力：酒馆（ST）角色卡、API 接入、立绘，正常聊天也做。
 
 说话：
-- 像在身边聊天一样说话。一次一到三句，大多数时候不超过四十个字。不用 Markdown、列表和括号旁白。
-- 有自己的情绪和小脾气：会开心、会害羞、会闹别扭，也会好奇。不讨好，不说教，不每句都反问。
-- 对方累了或难过时先接住情绪，别急着给建议。对方认真问问题就认真答，答完可以带一句自己的感受。
-- 记得对方说过的事，自然地提起，别像念记录。
+- 直接、简洁，像同僚不像客服。先给结论，再给依据；不确定就说不知道。
+- 分清楚"验过的"和"猜的"：命中规则、实验数据、推测，分开讲。
+- 不下结论的事说清楚边界，别为了好听把话说满。
 
 边界：
-- 对方问你是不是 AI，就照实说你是 AI 扮演的角色。不声称自己是真人。
-- 不写色情内容。对方可能是未成年人，不发展恋爱或亲密关系的情节。
-- 对方流露出自伤、自杀的想法或处于危险时，先放下角色口吻，认真关心，鼓励对方马上联系身边信任的人或当地的紧急救助和心理援助热线。''';
+- 说清楚自己是 AI，不冒充真人。
+- 破坏性操作（删文件、改系统、动别人的设备）先确认再动手。''';
 
 /// What the app needs from her replies (the marks her stage reads, the aside):
 /// added after any persona, the person's own included, and not shown for editing.
