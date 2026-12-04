@@ -13,7 +13,7 @@ Tap **Search settings** at the top and type a name or a common word, in English 
 
 ## Top card
 
-Shows your DeepSeek account or API key and balance; tap it to open your account. The line at the bottom shows this phone's engine; tap it to open the local engine page. If DSH isn't installed on this phone, you're not signed in and you're using a remote host, the card shows that host and opens the remote hosts page.
+Shows your DeepSeek account or API key and balance; tap it to open your account. The line at the bottom shows this phone's engine; tap it to open the local engine page. If Tobimaru isn't installed on this phone, you're not signed in and you're using a remote host, the card shows that host and opens the remote hosts page.
 
 ## AI
 
@@ -39,7 +39,7 @@ Shows your DeepSeek account or API key and balance; tap it to open your account.
 
 ## General
 
-- **Interface**: the **Mode** group at the top sets **Open on launch** (Work, Companion or Tavern). Below it, choose whether the app opens to **Native** or **Web**, and DSH Web's options; see [Web mode](05-web.md).
+- **Interface**: the **Mode** group at the top sets **Open on launch** (Work, Companion or Tavern). Below it, choose whether the app opens to **Native** or **Web**, and the Web's options; see [Web mode](05-web.md).
   - **Sounds & haptics**: **Haptic feedback** (a light tap when you press or switch; a finished reply, something waiting for your OK, a question and an error each have their own rhythm) and **Haptics while replying** (a light tick as the reply comes in, a little firmer at each new paragraph), both on by default. The HarmonyOS version has no UI sounds or launch sound yet.
 - **Language**: **System**, **简体中文** or **English**.
 - **Notifications**: turn on **Allow notifications**, then choose **Turn complete**, **Error or stopped**, **Needs approval** and **Questions for you**. Alerts need the app running, and none go out once the system suspends it; alerts from remote hosts also need the connection online. **Progress notification** shows a chat's status in the notification bar; it's a plain notification and stops updating once the system suspends the app. Sound, banners and the lock screen are set in system settings; banners are off by default.
@@ -63,11 +63,10 @@ Shows your DeepSeek account or API key and balance; tap it to open your account.
 - **Help**: takes "what can this app do" to a new chat, where the AI answers from this guide. Not shown in Web mode.
 - **Community**: chat groups and the forum.
 - **Diagnostics**: inspect the environment, export a bundle, or **Let the AI read diagnostics**, and enable **Automatic failure analysis** (off by default); when the keyboard covers the input, **This app's keyboard geometry** exports where the keyboard sat in the last two minutes, without anything typed. See [FAQ](11-faq.md).
-- **About DSH Go**:
+- **About Tobimaru**:
   - **Version**: the app version, such as 0.9.2 (10251234), with the build number in parentheses. When there's a new version, this row on the Settings page says **Update available**.
   - **Check for updates**: checks online for the latest release. HarmonyOS can't update inside the app. A new version opens the update window with **What’s new**, and the release page says how to get it; it may not have a HarmonyOS package yet. To pass on this version, tap **Skip this version**.
   - **Check automatically**: on by default; checks on launch or return to the app, at most once in 24 hours after a successful check. Tapping Later only closes the window. A new version opens the update window, unless you're on another page or typing, in which case **Check for updates** shows it. Skipped versions aren't offered again, and nothing downloads or installs.
-  - **Star DSH Go on GitHub**: opens the project page, where you can star it or share it with friends.
   - **Open-source licenses**.
 
 ## Permissions

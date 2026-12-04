@@ -1,15 +1,15 @@
 # Plugins
 
-Add abilities to DSH from the plugin market, and turn installed plugins on or off, change their settings or uninstall them. Plugins with a native UI appear above the composer, in the message menu and in panels.
+Add abilities to Tobimaru from the plugin market, and turn installed plugins on or off, change their settings or uninstall them. Plugins with a native UI appear above the composer, in the message menu and in panels.
 
-Plugins install on the current host. The top of the page says **Install to: This phone** or the host's name; check it before you go ahead. In Safe mode, over DSH Remote, when not connected, or when this engine can't install from the market, it says why instead; you can then turn bundled plugins on or off, or connect a computer to manage plugins.
+Plugins install on the current host. The top of the page says **Install to: This phone** or the host's name; check it before you go ahead. In Safe mode, over a remote relay, when not connected, or when this engine can't install from the market, it says why instead; you can then turn bundled plugins on or off, or connect a computer to manage plugins.
 
 ## Plugins page
 
 <!-- nav: commonSettings,hubPlugins -->
 `Settings › Plugins` · [Open](dshgo://open/plugins)
 
-Two tabs: **Installed** and **Plugin market**. Installed shows your plugins and **DSH official** components; some official components need **Get** to install first. Pull down or tap refresh at the top right.
+Two tabs: **Installed** and **Plugin market**. Installed shows your plugins and **Tobimaru official** components; some official components need **Get** to install first. Pull down or tap refresh at the top right.
 
 The first time you open the plugin market, **Plugin marketplace risks and disclaimer** comes up: third-party plugins are submitted and maintained by their developers, and being listed or passing automated checks is no official endorsement or guarantee of safety. **I’ve read this. Continue** goes in and is not asked again; **Not now** stays out, and it asks again next time.
 
@@ -18,25 +18,25 @@ The first time you open the plugin market, **Plugin marketplace risks and discla
 <!-- nav: commonSettings,hubPlugins,pluginsMarketTitle -->
 `Settings › Plugins › Plugin market`
 
-1. Search or browse by category, and tap a plugin for its description, source and required DSH version.
+1. Search or browse by category, and tap a plugin for its description, source and required Tobimaru version.
 2. Tap the install button at the bottom; it names the target host.
-3. If a restart is needed, choose **Restart engine** or **Later** on this phone. Restarting interrupts replies in progress. For a remote host, restart DSH there as prompted.
+3. If a restart is needed, choose **Restart engine** or **Later** on this phone. Restarting interrupts replies in progress. For a remote host, restart Tobimaru there as prompted.
 
 If build scripts block the install, **Allow scripts and retry** appears. The scripts run on the target host; review the package list, then tap **Allow and retry**.
 
 Web-only plugins are hidden by default; use the button in the market to show them.
 
-The HarmonyOS local engine installs plugins from the npm registry only; it can’t import local files. When connected to a remote host, the app doesn’t upload plugin packages from your phone. If the host can access the file, you can install it there using DSH tools.
+The HarmonyOS local engine installs plugins from the npm registry only; it can’t import local files. When connected to a remote host, the app doesn’t upload plugin packages from your phone. If the host can access the file, you can install it there using Tobimaru tools.
 
 ## Turn on or off, settings, update and uninstall
 
 - **Enable**: use the switch in the Installed list, or in the plugin's details. Some plugins need an engine restart.
 - **Settings**: if a plugin has settings, open them from its details once it's enabled; see Edit plugin settings in the app below. Some plugins also add rows under Plugins on the Settings page.
-- **Update**: in the plugin's market details, tap the update button. Updating uninstalls the old version first; if the new one fails to install, the plugin is left uninstalled and you can retry. The running engine keeps the old version until it restarts: on the local engine, a finished update shows **Engine restart needed**, where you can tap **Restart engine** right away or **Later**; on a remote host, you're told to restart DSH on that computer.
+- **Update**: in the plugin's market details, tap the update button. Updating uninstalls the old version first; if the new one fails to install, the plugin is left uninstalled and you can retry. The running engine keeps the old version until it restarts: on the local engine, a finished update shows **Engine restart needed**, where you can tap **Restart engine** right away or **Later**; on a remote host, you're told to restart Tobimaru on that computer.
 - **Uninstall**: in the details, tap **Uninstall** and confirm; you can tap **Undo** on the notice within 4 seconds, and leaving the app uninstalls it at once. The plugin is removed from the host; its data and settings are kept. Sometimes an engine restart is needed to remove it fully.
-- **DSH official** components can be turned on or off but not uninstalled, and the switch applies to every chat on that host.
+- **Tobimaru official** components can be turned on or off but not uninstalled, and the switch applies to every chat on that host.
 
-Over DSH Remote, plugins can only be turned on or off. To install or uninstall, tap **Get install command** or **Get uninstall command** and run it on that computer. Plugins can't be installed or uninstalled in Safe mode.
+Over Remote, plugins can only be turned on or off. To install or uninstall, tap **Get install command** or **Get uninstall command** and run it on that computer. Plugins can't be installed or uninstalled in Safe mode.
 
 ## Edit plugin settings in the app
 
@@ -44,7 +44,7 @@ Enable the plugin, then open **Settings** in its details. When the plugin suppli
 
 Some items can only be edited on the web. Their rows say **Edit this item on the web**; tap one to open the plugin's web settings. Other supported items on the same page remain editable in the app. If the plugin has no usable native settings page, follow its entry to the web interface.
 
-Locked settings, read-only hosts and disconnected hosts can't be edited. If a save fails, check the reason shown on the page and try again. If DSH Web can't be opened over DSH Remote, make the change in DSH Web on that computer.
+Locked settings, read-only hosts and disconnected hosts can't be edited. If a save fails, check the reason shown on the page and try again. If the Web can't be opened over a remote relay, make the change in the Web on that computer.
 
 ## Native UI
 
@@ -62,11 +62,11 @@ Turn off any of these places in the plugin's details. To turn off the whole plug
 
 The first time a plugin reads your draft, clipboard or a reply, it asks first. It reads only after you tap **Allow**, and only when you tap it. Once allowed, it can't be revoked separately; turn off that place or the plugin instead.
 
-The native UI needs the dsh-go bridge on the host: this phone's engine has it built in, remote hosts usually don't, and it never shows over DSH Remote.
+The native UI needs the tobimaru bridge on the host: this phone's engine has it built in, remote hosts usually don't, and it never shows over a remote relay.
 
-## DSH Go market
+## Tobimaru market
 
-The market offers Official, Adapted for DSH Go and All sections. When an official index lists a package, its checked, pinned version takes precedence over other listings of the same name. Details include risk flags, native features, minimum app version, screenshots and localized descriptions. Risk flags describe capabilities rather than a guarantee of safety. Medium- and high-risk installations ask for confirmation.
+The market offers Official, Adapted for Tobimaru and All sections. When an official index lists a package, its checked, pinned version takes precedence over other listings of the same name. Details include risk flags, native features, minimum app version, screenshots and localized descriptions. Risk flags describe capabilities rather than a guarantee of safety. Medium- and high-risk installations ask for confirmation.
 
 Before installation or an update, the app compares the declared digest with npm registry metadata. An unavailable or mismatching digest stops the operation before removing an old version. This does not verify the bytes eventually downloaded by the host; that requires host protocol support. Changing host or connection invalidates pending consent. Withdrawn installed versions show a warning.
 
@@ -77,4 +77,4 @@ The Official section now includes Images and video, with no npm package name to 
 <!-- nav: commonSettings,mediaSettingsTitle -->
 `Settings › Images and video`
 
-When the plugin is missing, this page also offers installation on the current Host. Configure the provider and key on that page afterwards. Over DSH Remote, in Safe mode or when this engine can't install, the page explains why direct installation is unavailable.
+When the plugin is missing, this page also offers installation on the current Host. Configure the provider and key on that page afterwards. Over Remote, in Safe mode or when this engine can't install, the page explains why direct installation is unavailable.

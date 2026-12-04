@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Check the user guide against the app, then build the dsh-go-guide skill.
+"""Check the user guide against the app, then build the tobimaru-guide skill.
 
-    python3 app/tool/guide_sync.py           # check, then write app/assets/skills/dsh-go-guide/
+    python3 app/tool/guide_sync.py           # check, then write app/assets/skills/tobimaru-guide/
     python3 app/tool/guide_sync.py --check   # check only, write nothing; exit 1 on any problem
 
 The guide lives in docs/guide/ (SKILL.md, README.md, zh/*.md, en/*.md) and ships
-as the dsh-go-guide skill: the app installs it into the on-device engine
-(lib/ui_config/ui_skill.dart), flat in app/assets/skills/dsh-go-guide/ with
+as the tobimaru-guide skill: the app installs it into the on-device engine
+(lib/ui_config/ui_skill.dart), flat in app/assets/skills/tobimaru-guide/ with
 manifest.json mapping each file back to its place. Rules for the pages:
 
-- zh/ and en/ hold the same pages. README.md says `> dsh-go <version>`, the
+- zh/ and en/ hold the same pages. README.md says `> tobimaru <version>`, the
   version name in app/pubspec.yaml (without `+N`).
 - A UI path is a code span `A › B › C` on the line right after
   `<!-- nav: keyA,keyB,keyC -->`, which names each label's ARB key
@@ -36,14 +36,14 @@ import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-SKILL = 'dsh-go-guide'
+SKILL = 'tobimaru-guide'
 LOCALES = ('zh', 'en')
 HARMONY = 'harmony'
 NAV = re.compile(r'^<!-- nav: ([A-Za-z][A-Za-z0-9_]*(?:,[A-Za-z][A-Za-z0-9_]*)*) -->$')
 SPAN = re.compile(r'`([^`\n]+)`')
 BOLD = re.compile(r'\*\*([^*\n]+)\*\*')
 LINK = re.compile(r'\]\(([^)\s]+)\)')
-VERSION_LINE = re.compile(r'^> dsh-go (\S+)$', re.MULTILINE)
+VERSION_LINE = re.compile(r'^> tobimaru (\S+)$', re.MULTILINE)
 BANNED = {'zh': ('会话', '实验'), 'en': ()}
 
 
@@ -235,7 +235,7 @@ def check(repo: Path, guide: Path) -> list[str]:
             continue
         stated = VERSION_LINE.findall(readme.read_text(encoding='utf-8'))
         if stated != [version]:
-            errors.append(f'{name}: want one line `> dsh-go {version}` (app/pubspec.yaml), found {stated}')
+            errors.append(f'{name}: want one line `> tobimaru {version}` (app/pubspec.yaml), found {stated}')
     errors += check_skill((guide / 'SKILL.md').read_text(encoding='utf-8'))
     if 'SKILL.md' in harmony:
         errors += [f'{HARMONY}/{error}' for error in check_skill(harmony['SKILL.md'].read_text(encoding='utf-8'))]
