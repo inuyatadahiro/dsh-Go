@@ -61,7 +61,7 @@
     }
   },
   "shellEngineLogs": "引擎日志",
-  "shellWelcomeMessage": "把 DeepSeek 智能体\n装进口袋",
+  "shellWelcomeMessage": "你的 Agent 和文件侦探",
   "shellGetStarted": "开始",
   "shellUsagePrivacyNotice": "使用与隐私说明",
   "shellUsageTermsTitle": "开源许可与使用",
