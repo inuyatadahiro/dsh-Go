@@ -17,7 +17,16 @@ import 'custom_launch.dart';
 /// 只在用户还没设置过自己的启动画面时写入一次；失败就退回内置动画，不阻塞启动。
 Future<void> seedDefaultLaunchScreen() async {
   try {
-    if (await CustomLaunch.load() != null) return;
+    final existing = await CustomLaunch.load();
+    if (existing != null) {
+      // 已装的机器上，种下的默认动画还是旧的铺满适配：动画是横幅的，
+      // 铺满会放大裁切超出屏幕。只修正我们种下的这一条（居中、完整显示），
+      // 用户自选的启动画面不动。
+      if (existing.path.endsWith('/default-launch.gif') && existing.fit != LaunchFit.center) {
+        await CustomLaunch.save(existing.copyWith(fit: LaunchFit.center));
+      }
+      return;
+    }
 
     final data = await rootBundle.load('assets/launch/tobimaru_launch.gif');
     final bytes = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
@@ -41,6 +50,8 @@ Future<void> seedDefaultLaunchScreen() async {
         width: width,
         height: height,
         bytes: bytes.length,
+        // 横幅动画：居中完整显示，不铺满裁切。
+        fit: LaunchFit.center,
         backdrop: LaunchBackdrop.white,
       ),
     );
