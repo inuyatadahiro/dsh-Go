@@ -1,0 +1,7 @@
+{
+  "pack": "bunji-hut",
+  "rules": "bunji_rules.yaml",
+  "npcs": [
+    { "id": "bunji", "name": "五十岚文治", "persona": "persona/bunji_zh.md" }
+  ]
+}

@@ -1,39 +1,53 @@
-// 小屋的引擎包装：持有 HutEngine、读写存档、把一帧状态交给界面。
+// 小屋的引擎包装：多 NPC 沙盒、存档、一帧状态。
 //
-// 界面只读这里给出的 HutSnapshot；推进剧情的只有 pick / timeout 两个入口，
-// 玩家自由对话走 insertTalk，不推进、不改数值。
+// 铁律：
+//   · 数值（好感/体力/亲密）只由引擎改，AI 摸不到
+//   · 每个 NPC 一个沙盒，上下文互不可见
+//   · 玩家自由对话只进本沙盒的上下文，不推进剧情、不改数值
+//   · 结束（死亡/坏结局）→ 清空所有沙盒与存档
 
+import 'dart:convert';
 
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'engine/model.dart';
 import 'hut_engine.dart';
+import 'hut_sandbox.dart';
 
 class HutSnapshot {
   const HutSnapshot({
+    required this.npcId,
     required this.day,
     required this.totalDays,
     required this.phase,
-    this.speaker,
+    required this.persona,
     this.line,
     this.stage,
     this.mood,
     this.choices = const [],
-    this.urgent = false,
+    this.tier = 'distant',
+    this.location = '',
     this.resources = const {},
+    this.context = const [],
   });
 
+  final String npcId;
   final int day;
   final int totalDays;
   final HutPhase phase;
-  final String? speaker;
+  final String persona;
   final String? line;
   final String? stage;
   final String? mood;
   final List<String> choices;
-  final bool urgent;
+  final String tier;
+  final String location;
   final Map<String, int> resources;
+
+  /// 只含本沙盒的上下文，交给模型时不会带上别的 NPC。
+  final List<HutLine> context;
 
   bool get needsChoice => phase == HutPhase.choice || phase == HutPhase.timedChoice;
   bool get isUrgent => phase == HutPhase.timedChoice;
@@ -41,133 +55,175 @@ class HutSnapshot {
 }
 
 class HutRoomState {
-  const HutRoomState({this.snapshot, this.ready = false, this.error});
+  const HutRoomState({
+    this.snapshot,
+    this.ready = false,
+    this.error,
+    this.npcIds = const [],
+    this.activeNpc,
+  });
 
   final HutSnapshot? snapshot;
   final bool ready;
   final String? error;
+  final List<String> npcIds;
+  final String? activeNpc;
 }
 
 class HutRoomController extends Notifier<HutRoomState> {
-  static const _saveKey = 'hut_save_bunji';
-  static const _packId = 'bunji';
+  static const _keyPrefix = 'hut_save_';
 
-  HutEngine? _engine;
-  final List<String> _talkLog = [];
+  final Map<String, HutSandbox> _boxes = {};
+  String? _active;
+  String _packId = 'hut';
 
   @override
   HutRoomState build() => const HutRoomState();
 
-  bool get active => _engine != null;
+  bool get active => _active != null;
+  String? get activeNpc => _active;
+  HutSandbox? get box => _active == null ? null : _boxes[_active];
 
-  /// 载入规则包并恢复存档；[locale] 是界面语言。
-  Future<void> start(String rulesYaml, {String locale = 'zh'}) async {
+  String _key(String npc) => '$_keyPrefix${_packId}_$npc';
+
+  /// 从随包资源载入：manifest → 规则 → 每个 NPC 的人设。
+  Future<void> startBundled({String locale = 'zh'}) async {
     try {
+      final manifestRaw = await rootBundle.loadString('assets/hut/manifest.json');
+      final manifest = jsonDecode(manifestRaw) as Map<String, Object?>;
+      _packId = '${manifest['pack'] ?? 'hut'}';
+      final rulesYaml = await rootBundle.loadString('assets/hut/${manifest['rules']}');
       final rules = loadRules(rulesYaml);
-      HutState hut = HutState(
-        day: 1,
-        resources: {for (final e in rules.resources.entries) e.key: e.value.init},
-        flags: {},
-        intimacy: 0,
-        unlocked: {},
-        done: {},
-        cast: const ['bunji'],
-        time: 'morning',
-      );
+      final npcs = (manifest['npcs'] as List).cast<Map<String, Object?>>();
       final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_saveKey);
-      if (raw != null) {
-        hut = HutEngineSave.decode(raw, rules).state;
+
+      _boxes.clear();
+      for (final n in npcs) {
+        final id = '${n['id']}';
+        final persona = await rootBundle.loadString('assets/hut/${n['persona']}');
+        var hut = HutState(
+          day: 1,
+          resources: {for (final e in rules.resources.entries) e.key: e.value.init},
+          flags: {},
+          intimacy: 0,
+          unlocked: {},
+          done: {},
+          cast: [id],
+          time: 'morning',
+        );
+        final raw = prefs.getString(_key(id));
+        if (raw != null) {
+          hut = HutEngineSave.decode(raw, rules).state;
+        }
+        _boxes[id] = HutSandbox(
+          npcId: id,
+          persona: persona,
+          engine: HutEngine(rules: rules, state: hut, locale: locale),
+        );
       }
-      final engine = HutEngine(rules: rules, state: hut, locale: locale);
-      _engine = engine;
-      final turn = engine.start();
-      _publish(engine, turn, rules);
-    } catch (err) {
-      state = HutRoomState(error: '$err');
+      _active = npcs.isEmpty ? null : '${npcs.first['id']}';
+      _publish(_boxes[_active]!.engine.start());
+    } catch (e) {
+      state = HutRoomState(error: '$e');
     }
   }
 
-  /// 玩家点了第 [index] 个选项。
+  /// 切到另一个 NPC：只是换沙盒，不共享任何上下文。
+  void switchTo(String npcId) {
+    final b = _boxes[npcId];
+    if (b == null || npcId == _active) return;
+    _active = npcId;
+    _publish(b.engine.start());
+  }
+
   Future<void> pick(int index) async {
-    final e = _engine;
-    if (e == null) return;
-    try {
-      final turn = e.choose(index);
-      _publish(e, turn, e.rules);
-      await _save();
-    } catch (err) {
-      state = HutRoomState(snapshot: state.snapshot, ready: true, error: '$err');
-    }
+    final b = box;
+    if (b == null) return;
+    final turn = b.engine.choose(index);
+    _publish(turn);
+    await _save();
   }
 
-  /// 紧急倒计时到点：随机选一个，结果写进存档。
   Future<void> timeout() async {
-    final e = _engine;
-    if (e == null || !(state.snapshot?.isUrgent ?? false)) return;
-    final turn = e.timeoutPick();
-    _publish(e, turn, e.rules);
+    final b = box;
+    if (b == null || !(state.snapshot?.isUrgent ?? false)) return;
+    _publish(b.engine.timeoutPick());
     await _save();
   }
 
-  /// 玩家插话：只记进上下文，不推进剧情、不改数值。
+  /// 玩家插话：只进本沙盒上下文。
   void insertTalk(String text) {
+    final b = box;
     final t = text.trim();
-    if (t.isEmpty) return;
-    _talkLog.add(t);
-    if (_talkLog.length > 20) _talkLog.removeAt(0);
+    if (b == null || t.isEmpty) return;
+    b.push(HutLine(speaker: 'player', text: t, day: b.engine.state.day));
   }
 
-  List<String> get talkLog => List.unmodifiable(_talkLog);
-
-  /// 推进到下一天。
   Future<void> nextDay() async {
-    final e = _engine;
-    if (e == null || (state.snapshot?.needsChoice ?? false)) return;
-    final turn = e.nextDay();
-    _publish(e, turn, e.rules);
+    final b = box;
+    if (b == null || (state.snapshot?.needsChoice ?? false)) return;
+    _publish(b.engine.nextDay());
     await _save();
   }
 
-  void _publish(HutEngine e, HutTurn turn, HutRules rules) {
+  /// 一局结束（死亡 / 坏结局 / 玩家主动重开）：清空所有沙盒与存档。
+  Future<void> endRun({bool wipeSaves = true}) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (wipeSaves) {
+      for (final id in _boxes.keys) {
+        await prefs.remove(_key(id));
+      }
+    }
+    for (final b in _boxes.values) {
+      b.clear();
+    }
+    _boxes.clear();
+    _active = null;
+    state = const HutRoomState();
+  }
+
+  void _publish(HutTurn turn) {
+    final b = box;
+    if (b == null) return;
+    final e = b.engine;
     final s = e.state;
+    b.location = turn.stage ?? b.location;
     state = HutRoomState(
       ready: true,
+      npcIds: _boxes.keys.toList(),
+      activeNpc: b.npcId,
       snapshot: HutSnapshot(
+        npcId: b.npcId,
         day: s.day,
-        totalDays: rules.days,
+        totalDays: e.rules.days,
         phase: turn.phase,
-        speaker: turn.speaker,
+        persona: b.persona,
         line: turn.fixedLine ?? turn.lineHint,
         stage: turn.stage,
         mood: turn.mood,
-        choices: [for (final c in turn.choices) c.text.resolve(e.locale, fallback: rules.defaultLocale)],
-        urgent: turn.phase == HutPhase.timedChoice,
+        choices: [
+          for (final c in turn.choices)
+            c.text.resolve(e.locale, fallback: e.rules.defaultLocale),
+        ],
+        tier: b.tier,
+        location: b.location,
         resources: Map<String, int>.from(s.resources),
+        context: b.lines,
       ),
     );
   }
 
   Future<void> _save() async {
-    final e = _engine;
-    if (e == null) return;
+    final b = box;
+    if (b == null) return;
     final prefs = await SharedPreferences.getInstance();
     final save = HutEngineSave(
       packId: _packId,
-      rulesId: e.rules.id,
-      rulesVersion: e.rules.version,
-      state: e.state,
-      log: _talkLog,
+      rulesId: b.engine.rules.id,
+      rulesVersion: b.engine.rules.version,
+      state: b.engine.state,
     );
-    await prefs.setString(_saveKey, encodeSave(save));
-  }
-
-  /// 清空存档（调试用）。
-  Future<void> reset() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_saveKey);
-    _engine = null;
-    state = const HutRoomState();
+    await prefs.setString(_key(b.npcId), encodeSave(save));
   }
 }
 
