@@ -68,3 +68,76 @@ class HutSandbox {
         'lines': [for (final l in _lines) l.toJson()],
       };
 }
+
+/// 公共场景：在场者共享的那一层。
+/// 引擎持有，所有 NPC 都能看到；但里面不含任何人的私有数值。
+class HutScene {
+  HutScene({
+    required this.location,
+    required this.time,
+    List<String>? cast,
+  }) : cast = List<String>.from(cast ?? const []);
+
+  static const recentCap = 16;
+
+  String location;
+  String time;
+  List<String> cast;
+
+  final ListQueue<HutLine> _recent = ListQueue<HutLine>();
+
+  /// 当前该谁说话。由引擎轮转，不由模型决定。
+  String? speaker;
+
+  List<HutLine> get recent => List.unmodifiable(_recent);
+
+  void push(HutLine line) {
+    _recent.addLast(line);
+    while (_recent.length > recentCap) {
+      _recent.removeFirst();
+    }
+  }
+
+  /// 把发言权交给下一位在场者。
+  void rotate() {
+    if (cast.isEmpty) {
+      speaker = null;
+      return;
+    }
+    final i = speaker == null ? -1 : cast.indexOf(speaker!);
+    speaker = cast[(i + 1) % cast.length];
+  }
+
+  void setCast(List<String> next) {
+    cast = List<String>.from(next);
+    if (speaker != null && !cast.contains(speaker)) {
+      speaker = cast.isEmpty ? null : cast.first;
+    }
+  }
+
+  void clear() => _recent.clear();
+
+  Map<String, Object?> toJson() => {
+        'location': location,
+        'time': time,
+        'cast': cast,
+        'speaker': speaker,
+        'recent': [for (final l in _recent) l.toJson()],
+      };
+}
+
+/// 输出校验：模型偶尔会替别人说话。出现别的角色名开头的句子就截断。
+String sanitizeNpcLine(String raw, List<String> others) {
+  var text = raw.trim();
+  for (final name in others) {
+    if (name.isEmpty) continue;
+    for (final sep in const [':', '：', '「']) {
+      final idx = text.indexOf('$name$sep');
+      if (idx == 0) return '';
+      if (idx > 0) {
+        text = text.substring(0, idx).trim();
+      }
+    }
+  }
+  return text;
+}

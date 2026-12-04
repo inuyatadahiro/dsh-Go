@@ -31,6 +31,9 @@ class HutSnapshot {
     this.location = '',
     this.resources = const {},
     this.context = const [],
+    this.sceneRecent = const [],
+    this.cast = const [],
+    this.speaker,
   });
 
   final String npcId;
@@ -48,6 +51,13 @@ class HutSnapshot {
 
   /// 只含本沙盒的上下文，交给模型时不会带上别的 NPC。
   final List<HutLine> context;
+
+  /// 公共场景：所有在场者共享的那一层（不含任何人的私有数值）。
+  final List<HutLine> sceneRecent;
+  final List<String> cast;
+
+  /// 这一轮该谁说话，引擎轮转决定。
+  final String? speaker;
 
   bool get needsChoice => phase == HutPhase.choice || phase == HutPhase.timedChoice;
   bool get isUrgent => phase == HutPhase.timedChoice;
@@ -74,6 +84,7 @@ class HutRoomController extends Notifier<HutRoomState> {
   static const _keyPrefix = 'hut_save_';
 
   final Map<String, HutSandbox> _boxes = {};
+  HutScene? _scene;
   String? _active;
   String _packId = 'hut';
 
@@ -122,6 +133,11 @@ class HutRoomController extends Notifier<HutRoomState> {
         );
       }
       _active = npcs.isEmpty ? null : '${npcs.first['id']}';
+      _scene = HutScene(
+        location: '社宅',
+        time: 'morning',
+        cast: [for (final n in npcs) '${n['id']}'],
+      )..speaker = _active;
       _publish(_boxes[_active]!.engine.start());
     } catch (e) {
       state = HutRoomState(error: '$e');
@@ -141,6 +157,7 @@ class HutRoomController extends Notifier<HutRoomState> {
     if (b == null) return;
     final turn = b.engine.choose(index);
     _publish(turn);
+    _scene?.rotate();
     await _save();
   }
 
@@ -156,7 +173,26 @@ class HutRoomController extends Notifier<HutRoomState> {
     final b = box;
     final t = text.trim();
     if (b == null || t.isEmpty) return;
-    b.push(HutLine(speaker: 'player', text: t, day: b.engine.state.day));
+    final line = HutLine(speaker: 'player', text: t, day: b.engine.state.day);
+    // 公共场景记一笔（在场者都看得到），但不进任何人的私有记忆。
+    _scene?.push(line);
+  }
+
+  /// 模型输出过一遍校验：替别人说话的句子被截掉。
+  String guardNpcLine(String raw) {
+    final others = [
+      for (final id in _boxes.keys)
+        if (id != _active) id,
+    ];
+    return sanitizeNpcLine(raw, others);
+  }
+
+  /// 第二个人登场前先备好他的第一句（规则包直出，不经模型）。
+  String? prefetchGreeting(String npcId) {
+    final b = _boxes[npcId];
+    if (b == null) return null;
+    final turn = b.engine.start();
+    return turn.fixedLine ?? turn.lineHint;
   }
 
   Future<void> nextDay() async {
@@ -177,6 +213,8 @@ class HutRoomController extends Notifier<HutRoomState> {
     for (final b in _boxes.values) {
       b.clear();
     }
+    _scene?.clear();
+    _scene = null;
     _boxes.clear();
     _active = null;
     state = const HutRoomState();
@@ -209,6 +247,9 @@ class HutRoomController extends Notifier<HutRoomState> {
         location: b.location,
         resources: Map<String, int>.from(s.resources),
         context: b.lines,
+        sceneRecent: _scene?.recent ?? const [],
+        cast: _scene?.cast ?? const [],
+        speaker: _scene?.speaker ?? b.npcId,
       ),
     );
   }
