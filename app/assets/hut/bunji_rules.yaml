@@ -299,3 +299,257 @@ events:
         choices:
           - { text: 说没事, effects: { 好感: 1 } }
           - { text: 问他休息日干什么, effects: { 好感: 2 } }
+
+  # ── D8 清钢管 / 冷气的话题 ───────────────────────
+  # 选项为玩法设计（非原版），场景与台词取自原文。
+  - id: d8
+    when: { day: 8 }
+    once: true
+    scenes:
+      - id: d8s1
+        line_hint: "天没亮就被叫起来。外面还黑着。"
+        mood: 困
+        choices:
+          - { text: 一声不吭起来, effects: { 好感: 2 }, next: d8s2 }
+          - { text: 问几点了, effects: { 好感: 1 }, next: d8s2 }
+      - id: d8s2
+        line_hint: "早会。雪之丞来了，你和他清钢管到中午。"
+        mood: 专注
+        choices:
+          - { text: 认真敲, effects: { 好感: 3, 体力: -1 }, next: d8s3 }
+          - { text: 边干边跟雪之丞聊, effects: { flag: chatted_yukinojo }, next: d8s3 }
+      - id: d8s3
+        line_hint: "午休。雪之丞喊开饭，文治在分饭。"
+        mood: 平静
+        choices:
+          - { text: 先谢文治, effects: { 好感: 3 }, next: d8s7 }
+          - { text: 跟着雪之丞起哄, effects: { 好感: 1 }, next: d8s7 }
+      - id: d8s7
+        line_hint: "材料场。文治说他不太喜欢冷气。"
+        mood: 平静
+        choices:
+          - { text: 问他为什么, effects: { 好感: 4, flag: know_ac }, next: d8s11 }
+          - { text: 说说自己怕什么, effects: { 好感: 3 } }
+      - id: d8s11
+        line_hint: "收工。文治问起员工旅行的事。"
+        mood: 平静
+        choices:
+          - { text: 问他要不要去, effects: { 好感: 2 }, next: d8s12 }
+          - { text: 含糊过去, next: d8s12 }
+      - id: d8s12
+        line_hint: "晚饭。斗次郎喊饿，熊手又去弹子没回。"
+        mood: 平静
+        choices:
+          - { text: 多做一份留给熊手, effects: { 好感: 3, flag: saved_meal } }
+          - { text: 只管眼前, effects: { 体力: 1 } }
+
+  # ── D9 二层拆房 / 工棚 / 澡 ──────────────────────
+  - id: d9
+    when: { day: 9 }
+    once: true
+    scenes:
+      - id: d9s1
+        line_hint: "今天你自己醒了。文治说「哦，今天自己起来了」。"
+        mood: 平静
+        choices:
+          - { text: 说以后自己的事自己做, effects: { 好感: 4, flag: self_reliant }, next: d9s3 }
+          - { text: 说还是想被叫, effects: { 好感: 2 }, next: d9s3 }
+      - id: d9s3
+        line_hint: "楼上闷得厉害。文治说混凝土的水分被晒出来才这么闷。"
+        mood: 专注
+        choices:
+          - { text: 咬牙干, effects: { 好感: 3, 体力: -1 }, next: d9s4 }
+          - { text: 找地方喝水歇口气, effects: { 体力: 1 }, next: d9s4 }
+      - id: d9s4
+        line_hint: "工棚挤满钢筋工和架子工，只有一个位置。"
+        mood: 平静
+        choices:
+          - { text: 让文治坐, effects: { 好感: 5, flag: gave_seat } }
+          - { text: 自己坐, effects: { 体力: 1, 好感: -1 } }
+          - { text: 出去吃, next: d9s5 }
+      - id: d9s5
+        line_hint: "午休后半。你在热的地方找到文治，他和小鸟田在一起。"
+        mood: 平静
+        choices:
+          - { text: 加入他们, effects: { 好感: 2, flag: met_tobita } }
+          - { text: 远远看着, effects: { flag: watched_bunji } }
+      - id: d9s13
+        line_hint: "收工后肌肉酸，你说不只是肌肉酸。文治说「这情况你勃什么」。"
+        mood: 惊讶
+        choices:
+          - { text: 老实说不知道, effects: { 好感: 2 } }
+          - { text: 岔开话题, effects: { 好感: -1 } }
+      - id: d9s14
+        line_hint: "澡。文治催斗次郎去洗，斗次郎说累了。"
+        mood: 平静
+        choices:
+          - { text: 先去洗, effects: { 体力: 2 } }
+          - { text: 陪斗次郎坐一会儿, effects: { 好感: 2, flag: sat_with_tojiro } }
+
+  # ── D10 拆模板 / 吊料 ────────────────────────────
+  - id: d10
+    when: { day: 10 }
+    once: true
+    scenes:
+      - id: d10s1
+        line_hint: "全身肌肉酸痛，起不来。文治说「哦，起来了」。"
+        mood: 困
+        choices:
+          - { text: 硬撑着起, effects: { 好感: 2, 体力: -1 }, next: d10s3 }
+          - { text: 说实在起不来, effects: { 体力: 1, 好感: -1 }, next: d10s3 }
+      - id: d10s3
+        line_hint: "拆剩下的模板。你去隔壁拆钢管和拉杆。"
+        mood: 专注
+        choices:
+          - { text: 按他教的顺序拆, effects: { 好感: 3, flag: careful_work } }
+          - { text: 图快, effects: { 好感: -2, 体力: -1 } }
+      - id: d10s4
+        line_hint: "吊料辛苦。文治说「还有比这更累的在后头」。"
+        mood: 平静
+        choices:
+          - { text: 问他怎么熬过来的, effects: { 好感: 4 }, next: d10s6 }
+          - { text: 说我不怕, effects: { 好感: 1 }, next: d10s6 }
+      - id: d10s6
+        line_hint: "材料场。你问文治斗次郎在哪，他说谁知道。"
+        mood: 平静
+        choices:
+          - { text: 说斗次郎其实挺照顾人, effects: { 好感: 2 } }
+          - { text: 说斗次郎太难相处, effects: { 好感: 1, flag: complained_tojiro } }
+      - id: d10s12
+        line_hint: "下午。文治说你「到底是年轻人，恢复得快」。"
+        mood: 温柔
+        choices:
+          - { text: 说他也不老, effects: { 好感: 5 } }
+          - { text: 说累是累但值得, effects: { 好感: 3 } }
+      - id: d10s14
+        line_hint: "晚饭做肉料理。文治说累了要睡。"
+        mood: 困
+        choices:
+          - { text: 让他先去睡，我收拾, effects: { 好感: 4, flag: cleaned_up } }
+          - { text: 拉他再坐一会儿, effects: { 好感: 2, 体力: -1 } }
+
+  # ── D11 回模教学 ─────────────────────────────────
+  - id: d11
+    when: { day: 11 }
+    once: true
+    scenes:
+      - id: d11s3
+        line_hint: "做回模。文治要教你，斗次郎抢着来教。"
+        mood: 专注
+        choices:
+          - { text: 让斗次郎教, effects: { 好感: 1, flag: taught_by_tojiro } }
+          - { text: 请文治教, effects: { 好感: 4 } }
+      - id: d11s5
+        line_hint: "文治盯着你回好的隔墙看了很久。"
+        mood: 平静
+        choices:
+          - { text: 问他怎么样, effects: { 好感: 4, flag: checked_wall } }
+          - { text: 自己先挑毛病, effects: { 好感: 3 } }
+      - id: d11s12
+        line_hint: "下午拆一层楼板。文治说「那我们去拆一层」。"
+        mood: 专注
+        choices:
+          - { text: 跟着他干, effects: { 好感: 3, 体力: -1 } }
+          - { text: 留在上面收尾, effects: { 好感: 1 } }
+      - id: d11s13
+        line_hint: "收工。斗次郎心情不好，文治说他肚子饿了烦着。"
+        mood: 平静
+        choices:
+          - { text: 分他一点吃的, effects: { 好感: 3, flag: fed_tojiro } }
+          - { text: 别管他, effects: { 好感: 1 } }
+
+  # ── D12 拔钉子 / 运板 ────────────────────────────
+  - id: d12
+    when: { day: 12 }
+    once: true
+    scenes:
+      - id: d12s3
+        line_hint: "你拔钉子。文治去拆隔壁房间和挑檐的板。"
+        mood: 专注
+        choices:
+          - { text: 拔干净, effects: { 好感: 3 } }
+          - { text: 挑快的先拔, effects: { 好感: -1, 体力: -1 } }
+      - id: d12s11
+        line_hint: "你找到文治，他说「应付那家伙，我也会烦」。"
+        mood: 难过
+        choices:
+          - { text: 说你也烦过别人, effects: { 好感: 4, flag: shared_worry } }
+          - { text: 安静陪着, effects: { 好感: 3 } }
+      - id: d12s13
+        line_hint: "往上运板是最累的活，总算过了这坎。"
+        mood: 平静
+        choices:
+          - { text: 说下次也这样干, effects: { 好感: 2 } }
+          - { text: 问怎么才不累, effects: { 好感: 3, flag: asked_tips } }
+      - id: d12s14
+        line_hint: "晚饭。文治说照师傅说的，今天泡热水。"
+        mood: 困
+        choices:
+          - { text: 帮他准备热水, effects: { 好感: 4, flag: prepared_bath } }
+          - { text: 自己先泡, effects: { 体力: 2 } }
+
+  # ── D13 铺板 / 周末 ──────────────────────────────
+  - id: d13
+    when: { day: 13 }
+    once: true
+    scenes:
+      - id: d13s3
+        line_hint: "斗次郎让你铺檐下的板，文治说等一下。"
+        mood: 专注
+        choices:
+          - { text: 听文治的, effects: { 好感: 4 } }
+          - { text: 听斗次郎的, effects: { 好感: 1, flag: went_with_tojiro } }
+      - id: d13s5
+        line_hint: "材料场。文治说「今天也热」。"
+        mood: 平静
+        choices:
+          - { text: 说这周辛苦了, effects: { 好感: 3 } }
+          - { text: 问他周末干什么, effects: { 好感: 2, flag: asked_weekend } }
+      - id: d13s15
+        line_hint: "熊手说文治能铺板的话，下一步试试楼梯。"
+        mood: 平静
+        choices:
+          - { text: 说我想试, effects: { 好感: 2, flag: eager_stairs } }
+          - { text: 说还太早, effects: { 好感: 1 } }
+
+  # ── D14 休息日 · 风俗店（原作剧情，选项为设计）────────
+  - id: d14
+    when: { day: 14 }
+    once: true
+    scenes:
+      - id: d14s1
+        line_hint: "休息日。文治来叫你。"
+        mood: 平静
+        choices:
+          - { text: 跟着文治出门, effects: { 好感: 2, flag: rest_with_bunji }, next: d14s3 }
+          - { text: 说想自己待着, effects: { flag: stayed_alone } }
+      - id: d14s3
+        line_hint: "走路去岛上的街。文治说「岛上也有风俗，你不知道而已」。"
+        mood: 平静
+        choices:
+          - { text: 问他要不要进去, effects: { 好感: 2 }, next: d14s4 }
+          - { text: 说这种事我不懂, effects: { 好感: 1 }, next: d14s4 }
+      - id: d14s4
+        line_hint: "到了店门口。雪之丞说这儿，文治说「没进过店，路过好几次」。"
+        mood: 平静
+        choices:
+          - { text: 进店（付费）, effects: { 好感: -2, flag: went_brothel }, next: d14s5 }
+          - { text: 在店外等, effects: { 好感: 2, flag: waited_outside }, next: d14s8 }
+      - id: d14s5
+        line_hint: "文治和雪之丞进去了。你在店外等了三十分钟。"
+        mood: 难过
+        choices:
+          - { text: 什么都不问, effects: { 好感: 1 } }
+          - { text: 事后问他, effects: { 好感: -1, flag: asked_brothel } }
+      - id: d14s8
+        line_hint: "你在店外钓鱼打发时间，钓不到。"
+        mood: 平静
+        choices:
+          - { text: 继续钓, effects: { 体力: 1 } }
+          - { text: 回去看看, next: d14s11 }
+      - id: d14s11
+        line_hint: "居酒屋。熊手说今天全是大叔。你问他们为什么不找对象。"
+        mood: 温柔
+        choices:
+          - { text: 追问文治的事, effects: { 好感: -1, flag: asked_why_single } }
+          - { text: 换个轻松的话题, effects: { 好感: 2 } }
