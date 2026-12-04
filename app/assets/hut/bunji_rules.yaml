@@ -1,0 +1,80 @@
+# 伙伴小屋 · 标准规则包（样例：文治 D1–D7）
+schema: 1
+id: hut-standard
+name: 标准伙伴小屋
+version: 1.0.0
+days: 37
+
+# 默认语言：字段缺当前语种时回退到这里
+locale: zh
+
+resources:
+  好感: { max: 100, init: 0 }
+  体力: { max: 5, init: 5 }
+
+tabs: [对话, 日程, 关系, 事件簿]
+
+# 旁白模板：只填事实（日期、时段、在场），不写氛围描写。
+# AI 不参与旁白；变量 {日} {时间} {在场} 由引擎替换。
+stage:
+  - when: { time: morning, cast: bunji }
+    text: { zh: "第 {日} 天，早上。{在场}在。", ja: "{日}日目、朝。{在场}がいる。" }
+  - when: { time: noon, cast: bunji }
+    text: { zh: "第 {日} 天，中午。工地。{在场}在。", ja: "{日}日目、昼。現場。{在场}がいる。" }
+  - when: { time: night, cast: bunji }
+    text: { zh: "第 {日} 天，夜里。社宅。{在场}在。", ja: "{日}日目、夜。社宅。{在场}がいる。" }
+  - when: { time: night, cast_absent: bunji }
+    text: { zh: "第 {日} 天，夜里。{在场}不在。选择下一步。", ja: "{日}日目、夜。{在场}はいない。行動を選ぶ。" }
+
+events:
+  - id: d1_wakeup
+    when: { day: 1, time: morning }
+    requires: []
+    once: true
+    urgent: false
+    scenes:
+      - line_hint: { zh: "他敲门叫你起床，声音放得很轻。", ja: "ドアをノックして起こす。声は小さい。" }
+        mood: 平静
+        choices:
+          - text: { zh: 起来, ja: 起きる }
+            effects: { 好感: 3, flag: woken_up }
+            next: d1_wakeup_ok
+          - text: { zh: 再睡五分钟, ja: あと五分寝る }
+            effects: { 好感: -1 }
+          - text: { zh: 装睡不吭声, ja: 寝たふりをする }
+            effects: { flag: lazy_morning }
+      - id: d1_wakeup_ok
+        line_hint: { zh: "他把早饭端到桌上，说明天也这个点。", ja: "朝飯を皿に置く。明日もこの時間だと言う。" }
+        mood: 平静
+
+  - id: d3_lunch
+    when: { day: 3, time: noon }
+    requires: [{ flag: woken_up }]
+    once: true
+    urgent: false
+    scenes:
+      - line_hint: { zh: "午休，他在材料场抽烟，看见你过来就掐了烟。", ja: "昼休み、資材置き場で煙草。来たのを見て消す。" }
+        mood: 平静
+        choices:
+          - text: { zh: 问他木工的事, ja: 木工のことを聞く }
+            effects: { 好感: 5, flag: asked_carpentry }
+          - text: { zh: 夸他身材, ja: 体つきを褒める }
+            effects: { 好感: 2, flag: teased_him }
+          - text: { zh: 就想在旁边坐着, ja: そばで座っている }
+            effects: { 好感: 3 }
+
+  - id: d4_toilet
+    when: { day: 4, time: noon }
+    requires: []
+    once: true
+    urgent: true          # 紧急：30 秒内不选就随机
+    scenes:
+      - line_hint: { zh: "推门进去，撞见他在里面，两个人僵住。", ja: "ドアを開けたら中にいた。二人とも固まる。" }
+        mood: 惊讶
+        choices:
+          - text: { zh: 道歉退出去, ja: 謝って出る }
+            effects: { 好感: 1 }
+          - text: { zh: 愣在原地, ja: その場に固まる }
+            effects: { 好感: -2, flag: awkward }
+          - text: { zh: 装作没看见, ja: 見なかったことにする }
+            effects: { 好感: -1 }

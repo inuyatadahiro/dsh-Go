@@ -172,6 +172,8 @@ flutter:
     - assets/tavern/
     # Tobimaru 的启动动图（lib/launch/default_launch.dart）。
     - assets/launch/
+    # 伙伴小屋的规则包（hut-pack 仓库导出）。
+    - assets/hut/
     # Tobimaru 图标（欢迎页品牌标记，lib/ui/onboarding/welcome_page.dart）。
     # 注意：只打包图标本身，assets/brand/ 里的 SVG 是矢量标记的源文件，不进包。
     - assets/brand/tobimaru_icon.png
