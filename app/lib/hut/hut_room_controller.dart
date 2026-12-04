@@ -93,7 +93,7 @@ class HutRoomController extends Notifier<HutRoomState> {
   static const _keyPrefix = 'hut_save_';
 
   final Map<String, HutSandbox> _boxes = {};
-  HutScene? _scene;
+  HutPublicScene? _scene;
   final Map<String, HutSpriteBook?> _books = {};
   String? _active;
   String _packId = 'hut';
@@ -144,7 +144,7 @@ class HutRoomController extends Notifier<HutRoomState> {
         );
       }
       _active = npcs.isEmpty ? null : '${npcs.first['id']}';
-      _scene = HutScene(
+      _scene = HutPublicScene(
         location: '社宅',
         time: 'morning',
         cast: [for (final n in npcs) '${n['id']}'],

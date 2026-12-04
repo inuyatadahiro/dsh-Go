@@ -113,16 +113,16 @@ class _CompanionPersonaPageState extends ConsumerState<CompanionPersonaPage> {
         SettingsSection(
           children: [
             SettingsTile(
-              title: const Text('挂载包模式'),
-              subtitle: const Text('用小屋剧情框架跑：Day 进度、选项、字幕。关掉回到原来的气泡对话，存档保留。'),
+              title: '挂载包模式',
+              subtitle: '用小屋剧情框架跑：Day 进度、选项、字幕。关掉回到原来的气泡对话，存档保留。',
               trailing: Switch(
                 value: ref.watch(hutEnabledProvider),
                 onChanged: (on) => ref.read(hutEnabledProvider.notifier).set(on),
               ),
             ),
             SettingsTile(
-              title: const Text('成人向模式'),
-              subtitle: const Text('只在伙伴小屋生效。打开后这一间屋子里的角色扮演允许成人内容，主对话与工具模式不受影响。'),
+              title: '成人向模式',
+              subtitle: '只在伙伴小屋生效。打开后这一间屋子里的角色扮演允许成人内容，主对话与工具模式不受影响。',
               trailing: Switch(
                 value: ref.watch(companionMatureProvider),
                 onChanged: (on) => ref.read(companionMatureProvider.notifier).set(on),

@@ -71,8 +71,8 @@ class HutSandbox {
 
 /// 公共场景：在场者共享的那一层。
 /// 引擎持有，所有 NPC 都能看到；但里面不含任何人的私有数值。
-class HutScene {
-  HutScene({
+class HutPublicScene {
+  HutPublicScene({
     required this.location,
     required this.time,
     List<String>? cast,

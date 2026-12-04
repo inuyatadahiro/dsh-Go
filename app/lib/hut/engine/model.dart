@@ -53,7 +53,7 @@ class HutEvent {
   });
 
   final String id;
-  final HutCondition when;
+  final List<HutCondition> when;
   final List<HutCondition> requires;
   final bool once;
   final bool urgent;
