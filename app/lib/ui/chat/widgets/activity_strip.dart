@@ -17,7 +17,6 @@ import '../../theme/theme.dart';
 import '../activity_copy.dart';
 import '../run_info.dart';
 import 'live_clock.dart';
-import 'whale_tail.dart';
 
 /// 生成中,输入条正上方的一颗玻璃胶囊:鲸尾(游速 = 出字速度)+ 此刻在做
 /// 什么 + 一句自述或趣味文案 + 本轮用时,有待办时右端是进度。点一下看本轮
@@ -132,7 +131,6 @@ class _ActivityStripSlotState extends ConsumerState<ActivityStripSlot> with Sing
                   tokensPerSecond: () => pulse.tokensPerSecond,
                   onTap: shown == null ? null : widget.onTap,
                   todoProgress: widget.todoProgress,
-                  whale: occupied != PerchKind.strip,
                 ),
               ),
             ),
@@ -153,28 +151,20 @@ class ActivityStrip extends StatefulWidget {
     this.speedLevel = 1,
     this.tokensPerSecond,
     this.onTap,
-    this.whaleColor,
     this.todoProgress = true,
-    this.whale = true,
   });
 
   final RunActivity activity;
 
-  /// 鲸尾档位:0 等你,1–4 见 [SpeedGauge](见 [WhaleTail])。
+  /// 活动档位:0 等你,1–4 为速度档。
   final int speedLevel;
 
   /// 长按时读一次当前估算速度。
   final double Function()? tokensPerSecond;
   final VoidCallback? onTap;
 
-  /// 鲸尾颜色;缺省是 DeepSeek 蓝(深色模式提亮),等你时是警示色。
-  final Color? whaleColor;
-
   /// 右端的待办进度;聊天页上方有待办条时关掉,免得说两遍。
   final bool todoProgress;
-
-  /// 左端的鲸尾。宠物站在胶囊上时收起(位置一起收掉,左右内边距相等)。
-  final bool whale;
 
   /// 长按后统计显示多久。
   static const statsFor = Duration(seconds: 4);
@@ -207,7 +197,6 @@ class _ActivityStripState extends State<ActivityStrip> {
     final theme = Theme.of(context);
     final dsh = DshColors.of(context);
     final a = widget.activity;
-    final whale = widget.whaleColor ?? (a.waiting ? dsh.warning : whaleColorFor(theme.brightness));
 
     return Semantics(
       button: widget.onTap != null,
@@ -225,36 +214,10 @@ class _ActivityStripState extends State<ActivityStrip> {
         onLongPress: _showStats,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 36),
-          child: TweenAnimationBuilder<double>(
-            tween: Tween(end: widget.whale ? 1 : 0),
-            duration: AppMotion.of(context, AppMotion.standard),
-            curve: AppMotion.std,
-            builder: (context, t, _) => Padding(
-              // 9 + whale: the tail's own air makes up the difference; without
-              // it both ends are 14.
-              padding: EdgeInsets.fromLTRB(14 - 5 * t, 6, 14, 6),
-              child: Row(
-                children: [
-                  if (t > 0)
-                    ClipRect(
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        widthFactor: t,
-                        child: Opacity(
-                          opacity: t,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              // 自己一层:鲸尾每帧在动,不连累玻璃里的其余内容重绘。
-                              RepaintBoundary(
-                                child: WhaleTail(level: widget.speedLevel, color: whale, height: 20),
-                              ),
-                              const SizedBox(width: 6),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
+            child: Row(
+              children: [
                   Expanded(
                     child: LiveElapsed(
                       since: a.turnStart ?? a.since,
@@ -280,7 +243,6 @@ class _ActivityStripState extends State<ActivityStrip> {
             ),
           ),
         ),
-      ),
     );
   }
 

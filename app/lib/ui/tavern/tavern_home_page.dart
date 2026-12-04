@@ -120,13 +120,6 @@ class _TavernHomePageState extends ConsumerState<TavernHomePage> with SingleTick
     unawaited(navigator.push(TavernCharacterEditPage.route(character.id)));
   }
 
-  /// Imports the sample card and opens it, as an imported card would be.
-  Future<void> _trySample() async {
-    final navigator = Navigator.of(context);
-    final character = await importSampleTavernCard(context, ref);
-    if (character != null && mounted) unawaited(navigator.push(TavernCharacterPage.route(character.id)));
-  }
-
   bool _matches(TavernCharacter c) {
     if (_tag != null && !c.tags.contains(_tag)) return false;
     final q = _query.trim().toLowerCase();
@@ -250,12 +243,6 @@ class _TavernHomePageState extends ConsumerState<TavernHomePage> with SingleTick
                   key: const ValueKey('tavern-empty-import'),
                   onPressed: () => unawaited(_import()),
                   child: Text(l10n.tavernImport),
-                ),
-                // A card to start from before you have your own.
-                TextButton(
-                  key: const ValueKey('tavern-try-sample'),
-                  onPressed: () => unawaited(_trySample()),
-                  child: Text(l10n.tavernTrySample),
                 ),
                 TextButton(
                   key: const ValueKey('tavern-write-own'),
