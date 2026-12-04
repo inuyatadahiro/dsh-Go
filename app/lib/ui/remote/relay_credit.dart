@@ -10,10 +10,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../l10n/l10n.dart';
 import '../../state/app_info.dart';
-import '../../state/star_prompt.dart' show starLinkOpenerProvider;
 import '../settings/settings_widgets.dart';
 import '../theme/app_icons.dart';
 
@@ -61,7 +61,7 @@ class _RelayCreditState extends ConsumerState<RelayCredit> {
     final url = Uri.parse(AppInfo.remoteProjectUrl);
     var opened = false;
     try {
-      opened = await ref.read(starLinkOpenerProvider)(url);
+      opened = await launchUrl(url, mode: LaunchMode.externalApplication);
     } catch (_) {
       // No browser: handled below.
     }
