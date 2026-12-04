@@ -175,6 +175,9 @@ flutter:
     - assets/tavern/
     # Tobimaru 的启动动图（lib/launch/default_launch.dart）。
     - assets/launch/
+    # Tobimaru 图标（欢迎页品牌标记，lib/ui/onboarding/welcome_page.dart）。
+    # 注意：只打包图标本身，assets/brand/ 里的 SVG 是矢量标记的源文件，不进包。
+    - assets/brand/tobimaru_icon.png
     # Engine-side subscription sign-in, copied by runtime/AppAuthGuest.kt.
     - assets/engine/auth/
     - assets/engine/auth/siwc/
