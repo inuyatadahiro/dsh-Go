@@ -85,7 +85,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: dsh-go-arm64-apk
-          path: app/build/app/outputs/**/*.apk
+          name: tobimaru-arm64-apk
+          # 只取一份 APK：apk/ 下是成品，flutter-apk/ 是同一份的副本
+          path: app/build/app/outputs/apk/**/*.apk
           if-no-files-found: warn
           retention-days: 7
