@@ -36,6 +36,11 @@ import '../../companion/companion_pack.dart';
 import '../../companion/companion_reply.dart';
 import '../../companion/companion_signal_consent.dart';
 import '../../companion/companion_signals.dart';
+import '../../hut/hut_overlay.dart';
+import '../../hut/hut_room_controller.dart';
+import '../../hut/hut_settings.dart';
+import '../../hut/hut_stage.dart';
+import '../../hut/hut_subtitle.dart';
 import '../../companion/companion_state.dart';
 import '../../companion/companion_voice.dart';
 import '../../companion/companion_voice_source.dart';
@@ -226,6 +231,7 @@ class _CompanionPageState extends ConsumerState<CompanionPage>
   late bool _boundLight;
   String? get _sessionId => ref.read(companionSessionsProvider.notifier).ofCharacter(ref.read(activeHostProvider), _characterSourceKey)?.sessionId;
   bool _sending = false;
+  bool _hutStarting = false;
   bool _running = false;
   bool _needsAttention = false;
   bool _asleep = false;
@@ -2441,6 +2447,16 @@ class _CompanionPageState extends ConsumerState<CompanionPage>
 
   /// [raw] said in her room: typed, or a view of hers answered in her log.
   Future<bool> _submitLine(String raw) async {
+    // 挂载包模式：选项挂起时，玩家说的话是「插话」——只进上下文，不推进剧情。
+    if (ref.read(hutEnabledProvider)) {
+      final hut = ref.read(hutRoomProvider);
+      final ctrl = ref.read(hutRoomProvider.notifier);
+      if (ctrl.active) {
+        final snap = hut.snapshot;
+        if (snap != null && snap.isUrgent) return false; // 紧急态锁输入
+        if (snap != null && snap.needsChoice) ctrl.insertTalk(raw);
+      }
+    }
     if (raw.trim().isEmpty || _attachment.preparing || !_attachment.isAttached) return false;
     final page = _assistantPage;
     final returnToApp = _assistantReturnToApp;
@@ -3931,6 +3947,14 @@ class _CompanionPageState extends ConsumerState<CompanionPage>
         // Her memories and errands stay reachable with no pack yet; only
         // while she's arriving does the room keep the whole screen.
         (_tab != _CompanionTab.room || (showStage ? _stageReady : _phase != _Phase.checking && !_arriving));
+    final hutOn = ref.watch(hutEnabledProvider);
+    final hutSnap = ref.watch(hutRoomProvider).snapshot;
+    if (hutOn && hutSnap == null && !_hutStarting) {
+      _hutStarting = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        ref.read(hutRoomProvider.notifier).startBundled();
+      });
+    }
     final navSpace = navShown ? CompanionSectionNav.height + 10 : 0.0;
     final room = Stack(
       fit: StackFit.expand,
@@ -3941,17 +3965,22 @@ class _CompanionPageState extends ConsumerState<CompanionPage>
           Listener(
             onPointerDown: (_) => _acted(),
             child: ExcludeSemantics(
-              child:
-                  widget.stageBuilder?.call(_stage, events) ??
-                  CompanionStage(
-                    key: ValueKey(_stageRun),
-                    store: store,
-                    controller: _stage,
-                    events: events,
-                    viewKey: _characterSourceKey ?? '',
-                  ),
+              child: hutOn
+                  ? HutStage(
+                      spriteAsset: hutSnap?.spriteAsset,
+                      alone: hutSnap?.isNarration ?? false,
+                    )
+                  : widget.stageBuilder?.call(_stage, events) ??
+                      CompanionStage(
+                        key: ValueKey(_stageRun),
+                        store: store,
+                        controller: _stage,
+                        events: events,
+                        viewKey: _characterSourceKey ?? '',
+                      ),
             ),
           ),
+        if (hutOn) HutOverlay(edge: companionEdge),
         if ((showStage && !_stageReady) || (_phase == _Phase.setup && _arriving))
           const CompanionWater(child: CompanionArriving())
         else if (_phase == _Phase.setup)
@@ -4084,14 +4113,22 @@ class _CompanionPageState extends ConsumerState<CompanionPage>
                         CompanionMyLine(text: _myLine),
                         ValueListenableBuilder<String?>(
                           valueListenable: _bubbleWords,
-                          builder: (_, words, _) => CompanionSpeech(
-                            text: words,
-                            textKey: _bubbleTextKey,
-                            onFrame: _queueReplyPresentation,
-                            error: _bubbleIsError,
-                            thinking: _sending || (_running && words == null),
-                            onPullBack: _openLog,
-                          ),
+                          builder: (_, words, _) => hutOn
+                              ? HutSubtitle(
+                                  text: hutSnap?.line ?? words ?? '',
+                                  italic: hutSnap?.isNarration ?? false,
+                                  speakerAccent: hutSnap?.isNarration ?? false
+                                      ? null
+                                      : const Color(0xFFE0A060),
+                                )
+                              : CompanionSpeech(
+                                  text: words,
+                                  textKey: _bubbleTextKey,
+                                  onFrame: _queueReplyPresentation,
+                                  error: _bubbleIsError,
+                                  thinking: _sending || (_running && words == null),
+                                  onPullBack: _openLog,
+                                ),
                         ),
                         if (_bubble != null)
                           for (final result in _lookupResults)
