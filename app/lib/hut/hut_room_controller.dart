@@ -30,6 +30,7 @@ class HutSnapshot {
     this.choices = const [],
     this.tier = 'distant',
     this.location = '',
+    this.time = 'morning',
     this.resources = const {},
     this.context = const [],
     this.sceneRecent = const [],
@@ -49,6 +50,9 @@ class HutSnapshot {
   final List<String> choices;
   final String tier;
   final String location;
+
+  /// morning / noon / night
+  final String time;
   final Map<String, int> resources;
 
   /// 只含本沙盒的上下文，交给模型时不会带上别的 NPC。
@@ -202,6 +206,14 @@ class HutRoomController extends Notifier<HutRoomState> {
     return turn.fixedLine ?? turn.lineHint;
   }
 
+  /// 一个人待着：每点一次「……」时间走一格，三格一天。
+  Future<void> wait() async {
+    final b = box;
+    if (b == null || !(b.engine.canWait)) return;
+    _publish(b.engine.advanceTime());
+    await _save();
+  }
+
   Future<void> nextDay() async {
     final b = box;
     if (b == null || (state.snapshot?.needsChoice ?? false)) return;
@@ -232,7 +244,7 @@ class HutRoomController extends Notifier<HutRoomState> {
     if (b == null) return;
     final e = b.engine;
     final s = e.state;
-    b.location = turn.stage ?? b.location;
+    if (_scene != null) _scene!.time = s.time;
     state = HutRoomState(
       ready: true,
       npcIds: _boxes.keys.toList(),
@@ -252,6 +264,7 @@ class HutRoomController extends Notifier<HutRoomState> {
         ],
         tier: b.tier,
         location: b.location,
+        time: s.time,
         resources: Map<String, int>.from(s.resources),
         context: b.lines,
         sceneRecent: _scene?.recent ?? const [],

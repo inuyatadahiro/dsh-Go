@@ -77,10 +77,26 @@ class HutEngine {
 
   static const urgentWindowMs = 30000;
 
+  /// 一天的三个时段。等待一次走一格，走到头就是第二天。
+  static const slots = ['morning', 'noon', 'night'];
+
   /// 当前等待中的事件（choice / timedChoice 时非空）。
   HutEvent? _pending;
 
   HutTurn start() => _enterFreeTalk();
+
+  /// 玩家一个人待着：时间走一格。到 night 之后自动进入下一天。
+  HutTurn advanceTime() {
+    final i = slots.indexOf(_state.time);
+    if (i < 0 || i >= slots.length - 1) {
+      return nextDay();
+    }
+    _state.time = slots[i + 1];
+    return _enterFreeTalk();
+  }
+
+  /// 现在能不能「等待」：只有没人跟你说话的时候。
+  bool get canWait => _pending == null;
 
   /// 玩家推进一天。
   HutTurn nextDay() {
