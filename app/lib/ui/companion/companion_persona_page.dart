@@ -111,6 +111,14 @@ class _CompanionPersonaPageState extends ConsumerState<CompanionPersonaPage> {
       children: [
         SettingsSection(
           children: [
+            SettingsTile(
+              title: const Text('成人向模式'),
+              subtitle: const Text('只在伙伴小屋生效。打开后这一间屋子里的角色扮演允许成人内容，主对话与工具模式不受影响。'),
+              trailing: Switch(
+                value: ref.watch(companionMatureProvider),
+                onChanged: (on) => ref.read(companionMatureProvider.notifier).set(on),
+              ),
+            ),
             FormFieldGroup(
               children: [
                 FormFieldBlock(

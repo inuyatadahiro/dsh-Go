@@ -822,6 +822,7 @@ class _CompanionAgentVisit {
           tools: true,
           moves: moves.rules(),
           whale: companionIsWhale(characterSourceKey, character.name),
+          mature: ref.read(companionMatureProvider),
         ),
       );
       memoryTools = CompanionAgentMemoryTools(

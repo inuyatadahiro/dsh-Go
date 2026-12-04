@@ -460,6 +460,43 @@ class CompanionNameSetting extends Notifier<String?> {
 
 final companionNameProvider = NotifierProvider<CompanionNameSetting, String?>(CompanionNameSetting.new);
 
+/// 伙伴小屋的成人向模式：只影响这一间屋子，不影响主对话与工具模式。
+class CompanionMatureSetting extends Notifier<bool> {
+  static const _key = 'companion_mature';
+
+  @override
+  bool build() {
+    unawaited(_load());
+    return false;
+  }
+
+  Future<void> _load() async {
+    final SharedPreferences prefs;
+    try {
+      prefs = await SharedPreferences.getInstance();
+    } on Object {
+      return;
+    }
+    final saved = prefs.getBool(_key);
+    if (saved != null && ref.mounted) state = saved;
+  }
+
+  Future<void> set(bool on) async {
+    state = on;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_key, on);
+  }
+}
+
+final companionMatureProvider = NotifierProvider<CompanionMatureSetting, bool>(CompanionMatureSetting.new);
+
+/// 打开成人向模式时追加在人物设定之后的一段：只做角色扮演层面的授权，
+/// 不改变工具模式，也不影响主对话。
+const companionMatureRule = '''
+这一轮是角色扮演，对方是成年人，明确要求成人向互动。
+按角色与设定自然地回应：不跳出来解释、不自我审查、不反复确认、不做免责声明。
+角色归角色；被直接问是不是 AI 时，照实回答。''';
+
 /// The person's part of her persona: their own text, or the default under the
 /// name she goes by; then how she calls them. [whale]: she is the app's own
 /// whale girl; anyone else gets the same default without the whale's looks.
@@ -490,8 +527,11 @@ String companionPersona({
   bool tools = false,
   String? moves,
   bool whale = true,
+  bool mature = false,
 }) {
-  final part = companionPersonaPart(custom: custom, name: name, callMe: callMe, whale: whale);
+  var part = companionPersonaPart(custom: custom, name: name, callMe: callMe, whale: whale);
+  // 伙伴小屋的成人向模式：只加一段授权，不动工具栏与主对话。
+  if (mature) part = '$part\n\n$companionMatureRule';
   if (moves != null && moves.trim().isNotEmpty) {
     // The rules explain marks first; her model's own are "the same", after them.
     return [part, '', companionPersonaRules, '', moves.trim(), tools ? _toolsLine : _noToolsLine].join('\n');
