@@ -1,5 +1,6 @@
-// About DSH Go: app information, the original author and personal profiles,
-// then the brand mark, slogan and unofficial-app disclaimer.
+// About Tobimaru: app information, the Tobimaru developer and the original
+// DSH Go author with their personal profiles, then the brand mark, slogan and
+// unofficial-app disclaimer.
 
 import 'dart:async';
 
@@ -10,7 +11,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/l10n.dart';
 import '../../state/app_info.dart';
 import '../../state/update_state.dart';
-import '../shell/brand_mark.dart';
 import '../shell/page_frame.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
@@ -49,9 +49,40 @@ class AboutPage extends ConsumerWidget {
                 context: context,
                 applicationName: AppInfo.name,
                 applicationVersion: version,
-                applicationIcon: const Padding(padding: EdgeInsets.all(12), child: BrandMark(size: 56, tile: true)),
+                applicationIcon: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.asset(
+                      'assets/brand/tobimaru_icon.png',
+                      width: 56,
+                      height: 56,
+                      fit: BoxFit.contain,
+                      filterQuality: FilterQuality.medium,
+                    ),
+                  ),
+                ),
                 applicationLegalese: AppInfo.disclaimer,
               ),
+            ),
+          ],
+        ),
+        SettingsSection(
+          children: [
+            SettingsTile(title: l10n.hubAboutBasedOn),
+          ],
+        ),
+        SettingsSection(
+          title: l10n.hubAboutDeveloper,
+          children: [
+            const SettingsTile(title: AppInfo.tobimaruDeveloper),
+            _authorLink(
+              context,
+              ref,
+              'about-developer-github',
+              'GitHub',
+              '@${AppInfo.tobimaruDeveloper}',
+              AppInfo.tobimaruGithubUrl,
             ),
           ],
         ),
@@ -82,7 +113,13 @@ class AboutPage extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
           child: Column(
             children: [
-              BrandMark(size: 18, color: colors.textDisabled),
+              Image.asset(
+                'assets/brand/tobimaru_icon.png',
+                width: 18,
+                height: 18,
+                fit: BoxFit.contain,
+                filterQuality: FilterQuality.medium,
+              ),
               const SizedBox(height: 10),
               Text(
                 AppInfo.slogan,

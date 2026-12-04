@@ -25,6 +25,7 @@ import '../../state/session_deletion_state.dart';
 import '../../state/sessions_state.dart';
 import '../../state/read_list_identity.dart';
 import '../../state/workspaces_state.dart';
+import '../../state/app_info.dart';
 import '../bots/bots_page.dart' show BotsPage, UnreadBadge;
 import '../chat/media/media_format.dart' show chatTitleShown;
 import '../companion/companion_drawer_row.dart';
@@ -50,7 +51,6 @@ import '../workspace/text_prompt.dart';
 import '../workspace/workspace_switcher.dart';
 import '../workspace/workspaces_page.dart';
 import 'adaptive/adaptive_layout.dart' show WindowClass;
-import 'brand_mark.dart';
 import 'drawer/drawer_actions.dart';
 import 'drawer/drawer_destination.dart';
 import 'drawer/archive_notice.dart';
@@ -167,10 +167,33 @@ class SessionsDrawer extends ConsumerWidget {
                     children: [
                       // On a narrow drawer with large text the lockup gives
                       // way a little rather than the keys.
-                      const Expanded(
+                      Expanded(
                         child: Align(
                           alignment: AlignmentDirectional.centerStart,
-                          child: FittedBox(fit: BoxFit.scaleDown, child: BrandLockup(height: 19)),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Semantics(
+                                  label: AppInfo.wordmark,
+                                  image: true,
+                                  child: Image.asset(
+                                    'assets/brand/tobimaru_icon.png',
+                                    width: 24,
+                                    height: 24,
+                                    fit: BoxFit.contain,
+                                    filterQuality: FilterQuality.medium,
+                                  ),
+                                ),
+                                const SizedBox(width: 7),
+                                Text(
+                                  AppInfo.wordmark,
+                                  style: AppType.wordmark(size: 18, color: Theme.of(context).colorScheme.onSurface),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
                       // 模式 and 网页模式, quietly: the one solid element stays 新对话.
