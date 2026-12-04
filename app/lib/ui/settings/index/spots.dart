@@ -719,13 +719,6 @@ abstract final class Spots {
     keywords: (l) => l.searchKwHelp,
     condition: SpotCondition.nativeUi,
   );
-  static final community = SettingSpot(
-    'community',
-    page: SettingsPageId.hub,
-    group: _help,
-    title: (l) => l.hubSettingsCommunity,
-    keywords: (l) => l.searchKwCommunity,
-  );
 
   // 模型.
   static final addProvider = SettingSpot(
@@ -1271,12 +1264,6 @@ abstract final class Spots {
     title: (l) => l.updateAutoCheck,
     keywords: (l) => l.searchKwUpdateAuto,
   );
-  static final star = SettingSpot(
-    'star',
-    page: SettingsPageId.about,
-    title: (l) => l.starSettingsTitle,
-    keywords: (l) => l.searchKwStar,
-  );
   static final licenses = SettingSpot(
     'licenses',
     page: SettingsPageId.about,
@@ -1290,7 +1277,6 @@ final _rows = <SettingSpot>[
   Spots.foldTurns,
   Spots.language,
   Spots.askAi,
-  Spots.community,
   Spots.addProvider,
   Spots.permissionCurrent,
   Spots.permissionDefault,
@@ -1366,6 +1352,5 @@ final _rows = <SettingSpot>[
   Spots.version,
   Spots.updateCheck,
   Spots.updateAuto,
-  Spots.star,
   Spots.licenses,
 ];
