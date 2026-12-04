@@ -1,0 +1,17 @@
+{
+  "npc": "bunji",
+  "anchor": "bottom-center",
+  "scale": 1.0,
+  "default": "平静",
+  "moods": {
+    "平静": { "file": "idle.png",        "track": 0 },
+    "平静2": { "file": "idle_look.png",  "track": 0 },
+    "专注": { "file": "work.png",        "track": 0 },
+    "害羞": { "file": "shy.png",         "track": 1 },
+    "惊讶": { "file": "surprise.png",    "track": 1 },
+    "难过": { "file": "sad.png",         "track": 1 },
+    "生气": { "file": "angry.png",       "track": 1 },
+    "困":   { "file": "sleepy.png",      "track": 1 },
+    "温柔": { "file": "warm.png",        "track": 1 }
+  }
+}

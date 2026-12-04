@@ -1,11 +1,12 @@
-# 伙伴小屋 · 标准规则包（样例：文治 D1–D7）
-schema: 1
-id: hut-standard
-name: 标准伙伴小屋
-version: 1.0.0
-days: 37
+# 文治线 · D1–D7 手工编排
+# D8–D37 沿用 route_auto.yaml 的自动骨架，后续逐段替换。
+# line_hint 取自原文首句；choices 是玩法层设计，不对应游戏原文选项。
 
-# 默认语言：字段缺当前语种时回退到这里
+schema: 1
+id: hut-bunji-route
+name: 文治线
+version: 0.3.0
+days: 37
 locale: zh
 
 resources:
@@ -14,67 +15,287 @@ resources:
 
 tabs: [对话, 日程, 关系, 事件簿]
 
-# 旁白模板：只填事实（日期、时段、在场），不写氛围描写。
-# AI 不参与旁白；变量 {日} {时间} {在场} 由引擎替换。
-stage:
-  - when: { time: morning, cast: bunji }
-    text: { zh: "第 {日} 天，早上。{在场}在。", ja: "{日}日目、朝。{在场}がいる。" }
-  - when: { time: noon, cast: bunji }
-    text: { zh: "第 {日} 天，中午。工地。{在场}在。", ja: "{日}日目、昼。現場。{在场}がいる。" }
-  - when: { time: night, cast: bunji }
-    text: { zh: "第 {日} 天，夜里。社宅。{在场}在。", ja: "{日}日目、夜。社宅。{在场}がいる。" }
-  - when: { time: night, cast_absent: bunji }
-    text: { zh: "第 {日} 天，夜里。{在场}不在。选择下一步。", ja: "{日}日目、夜。{在场}はいない。行動を選ぶ。" }
-
 events:
-  - id: d1_wakeup
-    when: { day: 1, time: morning }
-    requires: []
+  # ── D1 到达与第一天的活 ───────────────────────────
+  - id: d1
+    when: { day: 1 }
     once: true
-    urgent: false
     scenes:
-      - line_hint: { zh: "他敲门叫你起床，声音放得很轻。", ja: "ドアをノックして起こす。声は小さい。" }
+      - id: d1s3
+        line_hint: "布智开车送你们到工地，后备箱里给你配了一整套木工工具。"
+        mood: 平静
         mood: 平静
         choices:
-          - text: { zh: 起来, ja: 起きる }
-            effects: { 好感: 3, flag: woken_up }
-            next: d1_wakeup_ok
-          - text: { zh: 再睡五分钟, ja: あと五分寝る }
-            effects: { 好感: -1 }
-          - text: { zh: 装睡不吭声, ja: 寝たふりをする }
-            effects: { flag: lazy_morning }
-      - id: d1_wakeup_ok
-        line_hint: { zh: "他把早饭端到桌上，说明天也这个点。", ja: "朝飯を皿に置く。明日もこの時間だと言う。" }
-        mood: 平静
-
-  - id: d3_lunch
-    when: { day: 3, time: noon }
-    requires: [{ flag: woken_up }]
-    once: true
-    urgent: false
-    scenes:
-      - line_hint: { zh: "午休，他在材料场抽烟，看见你过来就掐了烟。", ja: "昼休み、資材置き場で煙草。来たのを見て消す。" }
+          - { text: 道谢并接过工具, effects: { 好感: 3 }, next: d1s4 }
+          - { text: 先问怎么用, effects: { 好感: 2, flag: asked_first }, next: d1s4 }
+      - id: d1s4
+        line_hint: "第一天在楼里搬钢管。斗次郎说「人类别在这儿晃」。"
+        mood: 专注
+        choices:
+          - { text: 不吭声继续搬, effects: { 好感: 1, 体力: -1 }, next: d1s5 }
+          - { text: 顶回去, effects: { 好感: -1, flag: talked_back }, next: d1s5 }
+      - id: d1s5
+        line_hint: "收工。文治让你把垃圾进集装箱、工具放值班室。"
         mood: 平静
         choices:
-          - text: { zh: 问他木工的事, ja: 木工のことを聞く }
-            effects: { 好感: 5, flag: asked_carpentry }
-          - text: { zh: 夸他身材, ja: 体つきを褒める }
-            effects: { 好感: 2, flag: teased_him }
-          - text: { zh: 就想在旁边坐着, ja: そばで座っている }
-            effects: { 好感: 3 }
+          - { text: 照做, effects: { 好感: 2 }, next: d1s6 }
+          - { text: 问他今天做得怎么样, effects: { 好感: 3, flag: asked_feedback }, next: d1s6 }
+      - id: d1s6
+        line_hint: "社宅。文治分你肉干，房间窄，斗次郎抱怨三个男的已经够闷。"
+        mood: 平静
+        choices:
+          - { text: 帮文治收拾, effects: { 好感: 4 }, next: d1end }
+          - { text: 早点睡, effects: { 体力: 1 } }
+      - id: d1end
+        line_hint: "灯灭了。第一天结束。"
 
-  - id: d4_toilet
-    when: { day: 4, time: noon }
-    requires: []
+  # ── D2 早会、午休、买菜 ───────────────────────────
+  - id: d2
+    when: { day: 2 }
     once: true
-    urgent: true          # 紧急：30 秒内不选就随机
     scenes:
-      - line_hint: { zh: "推门进去，撞见他在里面，两个人僵住。", ja: "ドアを開けたら中にいた。二人とも固まる。" }
+      - id: d2s1
+        line_hint: "文治叫你起床。你已经习惯这个点了。"
+        mood: 平静
+        mood: 平静
+        choices:
+          - { text: 自己起来, effects: { 好感: 2 }, next: d2s2 }
+          - { text: 赖一会儿, effects: { 好感: -1, 体力: 1 }, next: d2s2 }
+      - id: d2s2
+        line_hint: "早会。穴守念作业内容和安全事项，全员做广播体操。"
+        mood: 专注
+        choices:
+          - { text: 认真做操, effects: { 好感: 1 }, next: d2s4 }
+          - { text: 偷看别人怎么做, effects: { flag: watched_others }, next: d2s4 }
+      - id: d2s4
+        line_hint: "午休。雪之丞来了，斗次郎被派去买饭。"
+        mood: 平静
+        mood: 平静
+        choices:
+          - { text: 去材料场找文治, effects: { 好感: 3 }, next: d2s11 }
+          - { text: 去楼上找斗次郎, next: d2s6 }
+          - { text: 找熊手, next: d2s7 }
+      - id: d2s11
+        line_hint: "文治在材料场核对材料有没有运到位。"
+        mood: 专注
+        choices:
+          - { text: 帮忙点数, effects: { 好感: 5, flag: helped_materials } }
+          - { text: 问他在这行干了多久, effects: { 好感: 3, flag: asked_years } }
+          - { text: 就在旁边坐着, effects: { 好感: 1 } }
+      - id: d2s6
+        line_hint: "斗次郎在楼上挤塑板上躺着，让你「别再来」。"
+        mood: 生气
+        choices:
+          - { text: 退出去, effects: { 好感: 1 } }
+          - { text: 问他为什么讨厌人类, effects: { flag: asked_tojiro } }
+      - id: d2s7
+        line_hint: "值班室有空调。熊手说这儿本来就是休息用的。"
+        mood: 平静
+        choices:
+          - { text: 坐下歇会儿, effects: { 体力: 2 } }
+          - { text: 跟他聊两句, effects: { 好感: 2 } }
+      - id: d2s14
+        line_hint: "收工后去超市。斗次郎喊累，文治说不必慰劳他。"
+        mood: 平静
+        choices:
+          - { text: 只买食材, effects: { 好感: 2 }, next: d2s15 }
+          - { text: 顺手买他爱吃的点心, effects: { 好感: 4, flag: bought_snack }, next: d2s15 }
+      - id: d2s15
+        line_hint: "社宅。斗次郎被赶去刷澡堂，你做饭。"
+        mood: 平静
+        choices:
+          - { text: 做正经的饭, effects: { 好感: 3 } }
+          - { text: 随便糊弄, effects: { 好感: -2, 体力: 1 } }
+
+  # ── D3 上午的活、午休、超市 ───────────────────────
+  - id: d3
+    when: { day: 3 }
+    once: true
+    scenes:
+      - id: d3s1
+        line_hint: "文治叫你起床。斗次郎说你不设闹钟就自己醒。"
+        mood: 平静
+        mood: 平静
+        choices:
+          - { text: 麻利起来, effects: { 好感: 2 }, next: d3s2 }
+          - { text: 抱怨肌肉酸痛, effects: { 好感: 1, flag: sore }, next: d3s2 }
+      - id: d3s2
+        line_hint: "早会。笹吉在旁边说斗次郎嘴上讨厌人类其实挺喜欢。"
+        mood: 专注
+        choices:
+          - { text: 装作没听见, next: d3s3 }
+          - { text: 顺着玩笑接一句, effects: { flag: joined_teasing }, next: d3s3 }
+      - id: d3s3
+        line_hint: "斗次郎带你爬脚手架，往下看直通一楼。"
+        mood: 专注
+        choices:
+          - { text: 跟着爬上去, effects: { 好感: 2, 体力: -1 } }
+          - { text: 说怕高，走楼梯, effects: { 好感: -1, 体力: 1 } }
+      - id: d3s5
+        line_hint: "午休。文治在现场上层复核立杆，问你跟他干活还行吗。"
+        mood: 平静
+        mood: 平静
+        choices:
+          - { text: 说还行，谢谢他照顾, effects: { 好感: 5 }, next: d3s9 }
+          - { text: 说斗次郎太凶, effects: { 好感: 2, flag: complained_tojiro }, next: d3s9 }
+          - { text: 提议帮他一起干, effects: { 好感: 4, 体力: -1 }, next: d3s9 }
+      - id: d3s9
+        line_hint: "厕所。你站在正后方排队，斗次郎被吓到。"
+        mood: 惊讶
+        urgent: true
+        choices:
+          - { text: 道歉后退到门边, effects: { 好感: 1 } }
+          - { text: 解释只是排队, effects: { 好感: -1, flag: explained_queue } }
+      - id: d3s13
+        line_hint: "下午在楼板上热得发昏，文治说午后上来算凉快的。"
+        mood: 专注
+        choices:
+          - { text: 咬牙干完, effects: { 好感: 3, 体力: -1 }, next: d3s14 }
+          - { text: 找荫凉缓一缓, effects: { 体力: 1, 好感: -1 }, next: d3s14 }
+      - id: d3s14
+        line_hint: "收工。斗次郎喊饿，文治让他也去刷澡堂。"
+        mood: 平静
+        choices:
+          - { text: 做饭, effects: { 好感: 2 } }
+          - { text: 先洗个澡再说, effects: { 体力: 1, 好感: -1 } }
+
+  # ── D4 雨前的上午 ─────────────────────────────────
+  - id: d4
+    when: { day: 4 }
+    once: true
+    scenes:
+      - id: d4s1
+        line_hint: "文治叫你起床。天阴着。"
+        mood: 困
+        choices:
+          - { text: 起来, effects: { 好感: 2 }, next: d4s2 }
+          - { text: 说梦话多睡一会儿, effects: { 体力: 1, 好感: -1 }, next: d4s2 }
+      - id: d4s2
+        line_hint: "早会。北门也在，气氛比平时松。"
+        mood: 专注
+        choices:
+          - { text: 认真听, next: d4s3 }
+          - { text: 跟北门打招呼, effects: { flag: met_kitanomon }, next: d4s3 }
+      - id: d4s3
+        line_hint: "熊手教你掰对拉杆，墙里探出来的那些。"
+        mood: 专注
+        choices:
+          - { text: 认真学，一次到位, effects: { 好感: 3, flag: learned_rod } }
+          - { text: 硬掰，掰坏了, effects: { 好感: -2, 体力: -1 } }
+      - id: d4s4
+        line_hint: "买完东西迟到，斗次郎喊太慢。"
+        mood: 生气
+        choices:
+          - { text: 道歉, effects: { 好感: 1 } }
+          - { text: 解释路上堵, effects: { 好感: -1 } }
+      - id: d4s9
+        line_hint: "路过材料场，文治被你的脚步声吓了一跳。"
+        mood: 惊讶
         mood: 惊讶
         choices:
-          - text: { zh: 道歉退出去, ja: 謝って出る }
-            effects: { 好感: 1 }
-          - text: { zh: 愣在原地, ja: その場に固まる }
-            effects: { 好感: -2, flag: awkward }
-          - text: { zh: 装作没看见, ja: 見なかったことにする }
-            effects: { 好感: -1 }
+          - { text: 道歉说只是路过, effects: { 好感: 2, flag: startled_bunji } }
+          - { text: 问他是不是在偷懒, effects: { 好感: -2 } }
+      - id: d4s12
+        line_hint: "下午继续掰对拉杆，文治来叫你帮弹墨。"
+        mood: 专注
+        choices:
+          - { text: 去帮弹墨, effects: { 好感: 4 }, next: d4s14 }
+          - { text: 把手上的做完再去, effects: { 好感: 1 }, next: d4s14 }
+      - id: d4s14
+        line_hint: "早收工。斗次郎喊饿，文治说离吃饭还有时间。"
+        mood: 平静
+        choices:
+          - { text: 早点回去做饭, effects: { 好感: 3 } }
+          - { text: 留下把工具归位, effects: { 好感: 2, 体力: -1 } }
+
+  # ── D5 凌晨出发 ───────────────────────────────────
+  - id: d5
+    when: { day: 5 }
+    once: true
+    scenes:
+      - id: d5s1
+        line_hint: "天还没亮，文治把你叫起来。"
+        mood: 困
+        choices:
+          - { text: 一声不吭爬起来, effects: { 好感: 3 }, next: d5s2 }
+          - { text: 问他这么早干什么, effects: { 好感: 1 }, next: d5s2 }
+      - id: d5s2
+        line_hint: "今天做虎狩组的活，布智已经拾取好了。"
+        mood: 专注
+        choices:
+          - { text: 跟着分配走, effects: { 好感: 1 } }
+      - id: d5s7
+        line_hint: "午休。文治在楼上，你问他干什么。"
+        mood: 平静
+        mood: 平静
+        choices:
+          - { text: 就在旁边陪着, effects: { 好感: 3 } }
+          - { text: 问他年轻时的事, effects: { 好感: 1, flag: asked_past_early } }
+      - id: d5s10
+        line_hint: "下午继续加工，雪之丞来了。"
+        mood: 专注
+        choices:
+          - { text: 专心干活, effects: { 好感: 2 } }
+          - { text: 听他们聊, effects: { flag: listened_yukinojo } }
+      - id: d5s12
+        line_hint: "回去是文治开车，路上遇到亲方。"
+        mood: 平静
+        choices:
+          - { text: 安静坐着, effects: { 好感: 1 } }
+          - { text: 问他亲方是什么人, effects: { 好感: 2, flag: asked_oyakata } }
+
+  # ── D6 土间留 ─────────────────────────────────────
+  - id: d6
+    when: { day: 6 }
+    once: true
+    scenes:
+      - id: d6s3
+        line_hint: "文治教你做「土间留」，把材料固定在土间。"
+        mood: 专注
+        choices:
+          - { text: 仔细学, effects: { 好感: 4, flag: learned_domadome } }
+          - { text: 自己试着来, effects: { 好感: 2, 体力: -1 } }
+      - id: d6s4
+        line_hint: "午休。文治又睡着了，斗次郎说他昨晚打游戏。"
+        mood: 困
+        choices:
+          - { text: 不去叫醒他, effects: { 好感: 2 } }
+          - { text: 给他披件衣服, effects: { 好感: 4, flag: covered_him } }
+      - id: d6s6
+        line_hint: "收工。文治困得厉害，斗次郎说他一直盼着那个游戏。"
+        mood: 困
+        choices:
+          - { text: 说游戏挺好玩, effects: { 好感: 3, flag: talked_game } }
+          - { text: 让他早点睡, effects: { 好感: 2 } }
+
+  # ── D7 第一个休息日 ───────────────────────────────
+  - id: d7
+    when: { day: 7 }
+    once: true
+    scenes:
+      - id: d7s1
+        line_hint: "闹钟没响，你自己醒了。休息日。"
+        mood: 平静
+        choices:
+          - { text: 和文治过, effects: { 好感: 2, flag: rest_with_bunji }, next: d7s3 }
+          - { text: 跟斗次郎出去, next: d7s4 }
+          - { text: 找熊手, next: d7s5 }
+      - id: d7s3
+        line_hint: "起居室。文治在喝什么，问你要不要来一口。"
+        mood: 温柔
+        mood: 平静
+        choices:
+          - { text: 接过喝一口, effects: { 好感: 4, flag: drank_with_him } }
+          - { text: 说不喝, effects: { 好感: 1 } }
+      - id: d7s4
+        line_hint: "斗次郎要出门，你问能不能跟着。"
+        mood: 平静
+        choices:
+          - { text: 跟上去, effects: { flag: went_with_tojiro } }
+          - { text: 留下, effects: { 好感: 1 } }
+      - id: d7s5
+        line_hint: "熊手在门口，看你慌慌张张。"
+        mood: 平静
+        choices:
+          - { text: 说没事, effects: { 好感: 1 } }
+          - { text: 问他休息日干什么, effects: { 好感: 2 } }

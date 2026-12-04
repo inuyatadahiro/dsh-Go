@@ -15,6 +15,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'engine/model.dart';
 import 'hut_engine.dart';
 import 'hut_sandbox.dart';
+import 'hut_sprites.dart';
 
 class HutSnapshot {
   const HutSnapshot({
@@ -34,6 +35,7 @@ class HutSnapshot {
     this.sceneRecent = const [],
     this.cast = const [],
     this.speaker,
+    this.spriteAsset,
   });
 
   final String npcId;
@@ -58,6 +60,9 @@ class HutSnapshot {
 
   /// 这一轮该谁说话，引擎轮转决定。
   final String? speaker;
+
+  /// 当前说话人的立绘资源（缺图时为 null，舞台留白）。
+  final String? spriteAsset;
 
   bool get needsChoice => phase == HutPhase.choice || phase == HutPhase.timedChoice;
   bool get isUrgent => phase == HutPhase.timedChoice;
@@ -85,6 +90,7 @@ class HutRoomController extends Notifier<HutRoomState> {
 
   final Map<String, HutSandbox> _boxes = {};
   HutScene? _scene;
+  final Map<String, HutSpriteBook?> _books = {};
   String? _active;
   String _packId = 'hut';
 
@@ -126,6 +132,7 @@ class HutRoomController extends Notifier<HutRoomState> {
         if (raw != null) {
           hut = HutEngineSave.decode(raw, rules).state;
         }
+        _books[id] = await HutSpriteBook.load(id);
         _boxes[id] = HutSandbox(
           npcId: id,
           persona: persona,
@@ -250,6 +257,7 @@ class HutRoomController extends Notifier<HutRoomState> {
         sceneRecent: _scene?.recent ?? const [],
         cast: _scene?.cast ?? const [],
         speaker: _scene?.speaker ?? b.npcId,
+        spriteAsset: _books[b.npcId]?.assetFor(turn.mood),
       ),
     );
   }
