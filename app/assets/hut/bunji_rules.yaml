@@ -24,7 +24,6 @@ events:
       - id: d1s3
         line_hint: "布智开车送你们到工地，后备箱里给你配了一整套木工工具。"
         mood: 平静
-        mood: 平静
         choices:
           - { text: 道谢并接过工具, effects: { 好感: 3 }, next: d1s4 }
           - { text: 先问怎么用, effects: { 好感: 2, flag: asked_first }, next: d1s4 }
@@ -57,7 +56,6 @@ events:
       - id: d2s1
         line_hint: "文治叫你起床。你已经习惯这个点了。"
         mood: 平静
-        mood: 平静
         choices:
           - { text: 自己起来, effects: { 好感: 2 }, next: d2s2 }
           - { text: 赖一会儿, effects: { 好感: -1, 体力: 1 }, next: d2s2 }
@@ -69,7 +67,6 @@ events:
           - { text: 偷看别人怎么做, effects: { flag: watched_others }, next: d2s4 }
       - id: d2s4
         line_hint: "午休。雪之丞来了，斗次郎被派去买饭。"
-        mood: 平静
         mood: 平静
         choices:
           - { text: 去材料场找文治, effects: { 好感: 3 }, next: d2s11 }
@@ -115,7 +112,6 @@ events:
       - id: d3s1
         line_hint: "文治叫你起床。斗次郎说你不设闹钟就自己醒。"
         mood: 平静
-        mood: 平静
         choices:
           - { text: 麻利起来, effects: { 好感: 2 }, next: d3s2 }
           - { text: 抱怨肌肉酸痛, effects: { 好感: 1, flag: sore }, next: d3s2 }
@@ -133,7 +129,6 @@ events:
           - { text: 说怕高，走楼梯, effects: { 好感: -1, 体力: 1 } }
       - id: d3s5
         line_hint: "午休。文治在现场上层复核立杆，问你跟他干活还行吗。"
-        mood: 平静
         mood: 平静
         choices:
           - { text: 说还行，谢谢他照顾, effects: { 好感: 5 }, next: d3s9 }
@@ -191,7 +186,6 @@ events:
       - id: d4s9
         line_hint: "路过材料场，文治被你的脚步声吓了一跳。"
         mood: 惊讶
-        mood: 惊讶
         choices:
           - { text: 道歉说只是路过, effects: { 好感: 2, flag: startled_bunji } }
           - { text: 问他是不是在偷懒, effects: { 好感: -2 } }
@@ -226,7 +220,6 @@ events:
           - { text: 跟着分配走, effects: { 好感: 1 } }
       - id: d5s7
         line_hint: "午休。文治在楼上，你问他干什么。"
-        mood: 平静
         mood: 平静
         choices:
           - { text: 就在旁边陪着, effects: { 好感: 3 } }
@@ -282,7 +275,6 @@ events:
           - { text: 找熊手, next: d7s5 }
       - id: d7s3
         line_hint: "起居室。文治在喝什么，问你要不要来一口。"
-        mood: 温柔
         mood: 平静
         choices:
           - { text: 接过喝一口, effects: { 好感: 4, flag: drank_with_him } }

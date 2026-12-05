@@ -38,6 +38,9 @@ class HutSnapshot {
     this.speaker,
     this.spriteAsset,
     this.transitionSeq = 0,
+    this.deadlineMs,
+    this.eventId,
+    this.sceneId,
   });
 
   final String npcId;
@@ -72,6 +75,14 @@ class HutSnapshot {
   /// 事件结束的次数：每次 +1，UI 用它做一次换场黑场淡入（掩盖状态切换）。
   final int transitionSeq;
 
+  /// 仅 timedChoice：倒计时的总时长（毫秒），来自引擎的唯一常量。
+  /// UI 必须用这个值，不许自己再写死一份秒数。
+  final int? deadlineMs;
+
+  /// 当前事件 / 场景 id：倒计时环用它做 key，换一场紧急事件就换一个环。
+  final String? eventId;
+  final String? sceneId;
+
   bool get needsChoice => phase == HutPhase.choice || phase == HutPhase.timedChoice;
   bool get isUrgent => phase == HutPhase.timedChoice;
   bool get isNarration => phase == HutPhase.narration;
@@ -102,6 +113,15 @@ class HutRoomController extends Notifier<HutRoomState> {
   String? _active;
   String _packId = 'hut';
   int _transitionSeq = 0;
+
+  /// 每 NPC 的运行日志（超时记录、主动消息触发等），随存档落盘。
+  final Map<String, List<String>> _logs = {};
+
+  String get _sceneKey => 'hut_scene_$_packId';
+
+  void _logFor(String npcId, String entry) {
+    (_logs[npcId] ??= []).add(entry);
+  }
 
   @override
   HutRoomState build() => const HutRoomState();
@@ -149,10 +169,27 @@ class HutRoomController extends Notifier<HutRoomState> {
         if (restored != null) {
           engine.restorePointer(restored.pendingEvent, restored.currentScene);
         }
+        _logs[id] = List<String>.from(restored?.log ?? const []);
+        // 恢复沙盒上下文（对话行），与引擎状态一起回来。
+        var sandboxLines = const <HutLine>[];
+        String? sandboxLoc;
+        String? sandboxTime;
+        final sb = restored?.sandbox;
+        if (sb != null) {
+          sandboxLines = [
+            for (final l in (sb['lines'] as List? ?? const []))
+              HutLine.fromJson((l as Map).cast<String, Object?>()),
+          ];
+          sandboxLoc = sb['location'] as String?;
+          sandboxTime = sb['time'] as String?;
+        }
         _boxes[id] = HutSandbox(
           npcId: id,
           persona: persona,
           engine: engine,
+          lines: sandboxLines,
+          location: sandboxLoc ?? '社宅',
+          time: sandboxTime ?? 'morning',
         );
       }
       _active = npcs.isEmpty ? null : '${npcs.first['id']}';
@@ -161,6 +198,25 @@ class HutRoomController extends Notifier<HutRoomState> {
         time: 'morning',
         cast: [for (final n in npcs) '${n['id']}'],
       )..speaker = _active;
+      // 公共场景层也恢复（在场者共享的那一层，之前同样从没落过盘）。
+      final sceneRaw = prefs.getString(_sceneKey);
+      if (sceneRaw != null) {
+        try {
+          final m = (jsonDecode(sceneRaw) as Map).cast<String, Object?>();
+          _scene!
+            ..location = '${m['location'] ?? '社宅'}'
+            ..time = '${m['time'] ?? 'morning'}'
+            ..setCast([
+              for (final c in (m['cast'] as List? ?? const [])) '$c',
+            ])
+            ..speaker = m['speaker'] as String?;
+          for (final l in (m['recent'] as List? ?? const [])) {
+            _scene!.push(HutLine.fromJson((l as Map).cast<String, Object?>()));
+          }
+        } catch (_) {
+          // 公共层恢复失败不致命：从空层开始，引擎状态本身完好。
+        }
+      }
       _publish(_boxes[_active]!.engine.start());
     } catch (e) {
       state = HutRoomState(error: '$e');
@@ -187,8 +243,9 @@ class HutRoomController extends Notifier<HutRoomState> {
     final b = box;
     if (b == null) return;
     final turn = _settle(b.engine, b.engine.choose(index));
-    _publish(turn);
+    // 先轮转再拍快照：rotate 在 publish 之后的话，speaker 永远慢一拍。
     _scene?.rotate();
+    _publish(turn);
     await _save();
   }
 
@@ -196,6 +253,9 @@ class HutRoomController extends Notifier<HutRoomState> {
     final b = box;
     if (b == null || !(state.snapshot?.isUrgent ?? false)) return;
     _publish(_settle(b.engine, b.engine.timeoutPick()));
+    // 超时随机必须真的写进存档（引擎文件头的承诺），之前 timed/log 从没落过盘。
+    final rec = b.engine.lastTimeout;
+    if (rec != null) _logFor(b.npcId, 'timeout ${jsonEncode(rec.toJson())}');
     await _save();
   }
 
@@ -205,8 +265,12 @@ class HutRoomController extends Notifier<HutRoomState> {
     final t = text.trim();
     if (b == null || t.isEmpty) return;
     final line = HutLine(speaker: 'player', text: t, day: b.engine.state.day);
-    // 公共场景记一笔（在场者都看得到），但不进任何人的私有记忆。
+    // 本沙盒的私有上下文：模型之后只能从这里看到这句话（铁律）。
+    b.push(line);
+    // 公共场景也记一笔（在场者都看得到）。
     _scene?.push(line);
+    // 立刻刷新快照，否则公共层/上下文的变化要等下一次操作才显形。
+    _republish();
   }
 
   /// 模型输出过一遍校验：替别人说话的句子被截掉。
@@ -248,7 +312,9 @@ class HutRoomController extends Notifier<HutRoomState> {
       for (final id in _boxes.keys) {
         await prefs.remove(_key(id));
       }
+      await prefs.remove(_sceneKey);
     }
+    _logs.clear();
     for (final b in _boxes.values) {
       b.clear();
     }
@@ -259,9 +325,18 @@ class HutRoomController extends Notifier<HutRoomState> {
     state = const HutRoomState();
   }
 
+  HutTurn? _lastTurn;
+
+  /// 用最近一帧重新拍快照（上下文/公共层变了但引擎没有新 turn 时用）。
+  void _republish() {
+    final t = _lastTurn;
+    if (t != null) _publish(t);
+  }
+
   void _publish(HutTurn turn) {
     final b = box;
     if (b == null) return;
+    _lastTurn = turn;
     final e = b.engine;
     final s = e.state;
     if (_scene != null) _scene!.time = s.time;
@@ -292,12 +367,19 @@ class HutRoomController extends Notifier<HutRoomState> {
         speaker: _scene?.speaker ?? b.npcId,
         spriteAsset: _books[b.npcId]?.assetFor(turn.mood),
         transitionSeq: _transitionSeq,
+        deadlineMs: turn.deadlineMs,
+        eventId: turn.event?.id,
+        sceneId: turn.scene?.id,
       ),
     );
   }
 
-  Future<void> _save() async {
-    final b = box;
+  Future<void> _save() => _saveBox(_active);
+
+  /// 写某个 NPC 的存档：引擎状态 + 场景指针 + timed/log + 沙盒上下文。
+  /// 沙盒的 toJson 一直写好了没人存，重启后上下文清零——这里接上。
+  Future<void> _saveBox(String? npcId) async {
+    final b = npcId == null ? null : _boxes[npcId];
     if (b == null) return;
     final prefs = await SharedPreferences.getInstance();
     final save = HutEngineSave(
@@ -305,10 +387,17 @@ class HutRoomController extends Notifier<HutRoomState> {
       rulesId: b.engine.rules.id,
       rulesVersion: b.engine.rules.version,
       state: b.engine.state,
+      timed: b.engine.lastTimeout?.toJson(),
+      log: _logs[b.npcId] ?? const [],
       pendingEvent: b.engine.pendingEventId,
       currentScene: b.engine.currentSceneId,
+      sandbox: b.toJson(),
     );
     await prefs.setString(_key(b.npcId), encodeSave(save));
+    final scene = _scene;
+    if (scene != null) {
+      await prefs.setString(_sceneKey, jsonEncode(scene.toJson()));
+    }
   }
 }
 

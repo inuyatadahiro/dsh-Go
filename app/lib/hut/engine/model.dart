@@ -68,9 +68,14 @@ class HutScene {
     required this.mood,
     required this.stage,
     required this.choices,
+    this.urgent = false,
   });
 
   final String? id;
+
+  /// 场景级紧急：进入这个场景就起倒计时（事件级 urgent 是整段事件都紧急）。
+  /// 包里 d3s9 的 urgent 就写在场景级，引擎必须认，否则被静默丢弃。
+  final bool urgent;
 
   /// 给模型的一句场景说明（AI 写台词时用）。
   final LocalizedText? lineHint;

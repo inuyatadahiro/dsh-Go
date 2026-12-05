@@ -131,7 +131,10 @@ class HutEngine {
   HutTurn _turnForCurrent() {
     final e = _pending!;
     final scene = _currentScene;
-    final urgent = e.urgent;
+    // 紧急的唯一事实来源：事件级 urgent 或当前场景级 urgent。
+    // 时长也只在这里给（urgentWindowMs），UI 从 HutTurn.deadlineMs 读，
+    // 不许再自己写死一份。
+    final urgent = e.urgent || (scene?.urgent ?? false);
     return HutTurn(
       phase: urgent ? HutPhase.timedChoice : HutPhase.choice,
       event: e,

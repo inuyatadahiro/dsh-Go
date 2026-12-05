@@ -119,6 +119,17 @@ class _HutUrgentRingState extends State<HutUrgentRing> with SingleTickerProvider
     ..forward();
 
   @override
+  void didUpdateWidget(HutUrgentRing old) {
+    super.didUpdateWidget(old);
+    // 同一个 State 被复用（key 没变但时长变了）时必须重起表：
+    // 否则 controller 停在 completed，环是空的且超时永不再触发。
+    if (old.duration != widget.duration) {
+      _c.duration = widget.duration;
+      _c.forward(from: 0);
+    }
+  }
+
+  @override
   void dispose() {
     _c.dispose();
     super.dispose();

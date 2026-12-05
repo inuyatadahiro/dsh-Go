@@ -42,7 +42,13 @@ class HutOverlay extends ConsumerWidget {
                 top: 8,
                 right: edge + 4,
                 child: HutUrgentRing(
-                  duration: const Duration(seconds: 30),
+                  // key 绑事件+场景：第二场紧急事件必然换一个新环，
+                  // 不会复用一个已经 completed 的 State（旧 bug：环是空的、
+                  // 超时永不触发）。时长只从引擎的 deadlineMs 来。
+                  key: ValueKey('hut-urgent-${snap.eventId}-${snap.sceneId}'),
+                  duration: Duration(
+                    milliseconds: snap.deadlineMs ?? HutEngine.urgentWindowMs,
+                  ),
                   onTimeout: () => ctrl.timeout(),
                 ),
               ),

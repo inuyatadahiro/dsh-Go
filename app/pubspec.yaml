@@ -173,7 +173,12 @@ flutter:
     # Tobimaru 的启动动图（lib/launch/default_launch.dart）。
     - assets/launch/
     # 伙伴小屋的规则包（hut-pack 仓库导出）。
+    # Flutter 的资源目录不递归：子目录必须逐个显式声明，
+    # 否则 persona 与立绘在真机上读不到（rootBundle 静默抛错）。
     - assets/hut/
+    - assets/hut/persona/
+    - assets/hut/sprites/
+    - assets/hut/sprites/bunji/
     # Tobimaru 图标（欢迎页品牌标记，lib/ui/onboarding/welcome_page.dart）。
     # 注意：只打包图标本身，assets/brand/ 里的 SVG 是矢量标记的源文件，不进包。
     - assets/brand/tobimaru_icon.png

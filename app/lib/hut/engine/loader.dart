@@ -70,6 +70,7 @@ List<HutScene> _scenes(Object? raw) {
       mood: LocalizedText.from(m['mood']),
       stage: LocalizedText.from(m['stage']),
       choices: _choices(m['choices']),
+      urgent: (m['urgent'] as bool?) ?? false,
     );
   }).toList();
 }
