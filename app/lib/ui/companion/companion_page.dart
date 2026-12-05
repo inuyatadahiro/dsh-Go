@@ -39,6 +39,7 @@ import '../../companion/companion_signals.dart';
 import '../../hut/hut_line.dart';
 import '../../hut/hut_overlay.dart';
 import '../../hut/hut_phone.dart';
+import '../../hut/hut_ports.dart';
 import '../../hut/hut_room_controller.dart';
 import '../../hut/hut_settings.dart';
 import '../../hut/hut_stage.dart';
@@ -3991,7 +3992,7 @@ class _CompanionPageState extends ConsumerState<CompanionPage>
     if (hutOn && hutSnap == null && !_hutStarting) {
       _hutStarting = true;
       final hutCtrl = ref.read(hutRoomProvider.notifier);
-      hutCtrl.replyFn = _hutLineReply;
+      hutCtrl.modelGateway = HutReplyFnGateway(_hutLineReply);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         hutCtrl.startBundled();
       });

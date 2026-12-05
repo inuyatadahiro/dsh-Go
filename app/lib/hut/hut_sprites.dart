@@ -9,6 +9,8 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart' show rootBundle;
 
+import 'hut_ports.dart';
+
 class HutMood {
   const HutMood({required this.file, this.track = 0});
   final String file;
@@ -40,10 +42,14 @@ class HutSpriteBook {
 
   bool has(String mood) => moods.containsKey(mood);
 
-  static Future<HutSpriteBook?> load(String npc) async {
-    final dir = 'assets/hut/sprites/$npc';
+  /// [root] 是 hut 的资源根接缝（hut_ports.dart）：立绘目录与清单
+  /// 都从它取；不传时用默认的随包资源根（行为与拆分前一致）。
+  static Future<HutSpriteBook?> load(String npc, {HutAssetRoot? root}) async {
+    final dir = root?.spriteDir(npc) ?? 'assets/hut/sprites/$npc';
     try {
-      final raw = await rootBundle.loadString('$dir/manifest.json');
+      final raw = root != null
+          ? await root.loadText('sprites/$npc/manifest.json')
+          : await rootBundle.loadString('$dir/manifest.json');
       final m = jsonDecode(raw) as Map<String, Object?>;
       final moods = <String, HutMood>{};
       (m['moods'] as Map?)?.forEach((k, v) {

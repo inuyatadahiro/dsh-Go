@@ -9,13 +9,13 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show debugPrint;
-import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'engine/model.dart';
 import 'hut_engine.dart';
 import 'hut_line.dart';
+import 'hut_ports.dart';
 import 'hut_sandbox.dart';
 import 'hut_settings.dart';
 import 'hut_sprites.dart';
@@ -143,9 +143,23 @@ class HutRoomController extends Notifier<HutRoomState> {
   /// 主动消息的「等了多久」只认这个计数，不认模型感觉。
   int _tick = 0;
 
-  /// LINE 回复网关：宿主页面注册（走 app 现成的模型通道）。
-  /// 没注册 / 没 key 时消息只落盘不回复，不伪造台词。
-  HutLineReplyFn? replyFn;
+  /// (a) 模型网关：宿主在启动 hut 前注入（见 hut_ports.dart）。
+  /// 没注入 / 没 key 时消息只落盘不回复，不伪造台词。
+  HutModelGateway? modelGateway;
+
+  /// 兼容旧注册方式：直接给一个回复函数，等价于包一层网关。
+  set replyFn(HutLineReplyFn? fn) =>
+      modelGateway = fn == null ? null : HutReplyFnGateway(fn);
+
+  /// (b) 设置存储：宿主可注入；不注入时回落到 hut 自己的
+  /// hut_settings provider（行为与拆分前完全一致）。
+  HutSettingsStore? settingsStore;
+
+  bool get _proactiveEnabled =>
+      settingsStore?.proactiveEnabled ?? ref.read(hutProactiveProvider);
+
+  /// (c) 资源根：包内文本与立绘都从这里读，默认随包资源。
+  HutAssetRoot assetRoot = const BundledHutAssetRoot();
 
   String get _sceneKey => 'hut_scene_$_packId';
 
@@ -165,10 +179,10 @@ class HutRoomController extends Notifier<HutRoomState> {
   /// 从随包资源载入：manifest → 规则 → 每个 NPC 的人设。
   Future<void> startBundled({String locale = 'zh'}) async {
     try {
-      final manifestRaw = await rootBundle.loadString('assets/hut/manifest.json');
+      final manifestRaw = await assetRoot.loadText('manifest.json');
       final manifest = jsonDecode(manifestRaw) as Map<String, Object?>;
       _packId = '${manifest['pack'] ?? 'hut'}';
-      final rulesYaml = await rootBundle.loadString('assets/hut/${manifest['rules']}');
+      final rulesYaml = await assetRoot.loadText('${manifest['rules']}');
       final rules = loadRules(rulesYaml);
       final npcs = (manifest['npcs'] as List).cast<Map<String, Object?>>();
       final prefs = await SharedPreferences.getInstance();
@@ -183,7 +197,7 @@ class HutRoomController extends Notifier<HutRoomState> {
         _traits[id] = HutProactiveTraits.fromJson(
           proactive is Map ? proactive.cast<String, Object?>() : null,
         );
-        final persona = await rootBundle.loadString('assets/hut/${n['persona']}');
+        final persona = await assetRoot.loadText('${n['persona']}');
         var hut = HutState(
           day: 1,
           resources: {for (final e in rules.resources.entries) e.key: e.value.init},
@@ -200,7 +214,7 @@ class HutRoomController extends Notifier<HutRoomState> {
           restored = HutEngineSave.decode(raw, rules);
           hut = restored.state;
         }
-        _books[id] = await HutSpriteBook.load(id);
+        _books[id] = await HutSpriteBook.load(id, root: assetRoot);
         final engine = HutEngine(rules: rules, state: hut, locale: locale);
         // 恢复「进行到哪个事件的哪个场景」，否则重启必回事件开头。
         if (restored != null) {
@@ -392,10 +406,10 @@ class HutRoomController extends Notifier<HutRoomState> {
     await _saveBox(npcId);
     _refreshContacts();
 
-    final fn = replyFn;
-    if (fn == null) return HutLineSendResult.storedOnly;
+    final gateway = modelGateway;
+    if (gateway == null) return HutLineSendResult.storedOnly;
     final ctx = _lineContextFor(b);
-    final raw = await fn(
+    final raw = await gateway.reply(
       system: buildLineEnvelope(
         persona: b.persona,
         tier: b.tier,
@@ -455,9 +469,9 @@ class HutRoomController extends Notifier<HutRoomState> {
   ///   · 他发出的主动消息写回他自己的沙盒：他记得自己发过、记得自己在等；
   ///   · 每次触发都记日志（原因 + 当时状态），进存档 log 通道。
   Future<void> _evaluateProactive() async {
-    final fn = replyFn;
-    if (fn == null) return;
-    if (!ref.read(hutProactiveProvider)) return;
+    final gateway = modelGateway;
+    if (gateway == null) return;
+    if (!_proactiveEnabled) return;
     for (final b in _boxes.values) {
       final traits = _traits[b.npcId] ?? const HutProactiveTraits();
       if (!traits.enabled || !_isMet(b)) continue;
@@ -501,7 +515,7 @@ class HutRoomController extends Notifier<HutRoomState> {
       if (kind == null) continue;
 
       final ctx = _lineContextFor(b);
-      final raw = await fn(
+      final raw = await gateway.reply(
         system: buildLineEnvelope(
           persona: b.persona,
           tier: b.tier,
