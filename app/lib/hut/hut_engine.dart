@@ -83,7 +83,28 @@ class HutEngine {
   /// 当前等待中的事件（choice / timedChoice 时非空）。
   HutEvent? _pending;
 
-  HutTurn start() => _enterFreeTalk();
+  /// 当前场景指针：choose/timeoutPick 按它结算，而不是事件的首场景。
+  /// 选项展示给 UI 的是哪个场景，就必须结算哪个场景。
+  HutScene? _currentScene;
+
+  String? get pendingEventId => _pending?.id;
+  String? get currentSceneId => _currentScene?.id;
+
+  /// 从存档恢复「进行到哪个事件的哪个场景」。恢复后调 start() 续演。
+  void restorePointer(String? eventId, String? sceneId) {
+    if (eventId == null) return;
+    final e = rules.eventById(eventId);
+    if (e == null) return;
+    _pending = e;
+    _currentScene =
+        _sceneById(sceneId, e) ?? (e.scenes.isEmpty ? null : e.scenes.first);
+  }
+
+  HutTurn start() {
+    // 事件进行中途（切人/恢复存档）重新进来：续演当前场景，不重开事件。
+    if (_pending != null) return _turnForCurrent();
+    return _enterFreeTalk();
+  }
 
   /// 玩家一个人待着：时间走一格。到 night 之后自动进入下一天。
   HutTurn advanceTime() {
@@ -98,32 +119,42 @@ class HutEngine {
   /// 现在能不能「等待」：只有没人跟你说话的时候。
   bool get canWait => _pending == null;
 
-  /// 玩家推进一天。
+  /// 玩家推进一天。新的一天从第一个时段开始——不重置的话，
+  /// 第一次「等待」过夜后 time 永远停在 night，morning 的事件再也不会触发。
   HutTurn nextDay() {
     _state.day = min(_state.day + 1, rules.days);
+    _state.time = slots.first;
     return _enterFreeTalk();
+  }
+
+  /// 当前事件 + 当前场景指针所指的那一帧。
+  HutTurn _turnForCurrent() {
+    final e = _pending!;
+    final scene = _currentScene;
+    final urgent = e.urgent;
+    return HutTurn(
+      phase: urgent ? HutPhase.timedChoice : HutPhase.choice,
+      event: e,
+      scene: scene,
+      choices: _availableChoices(scene),
+      stage: _t(scene?.stage),
+      speaker: _state.cast.isEmpty ? null : _state.cast.first,
+      lineHint: _t(scene?.lineHint),
+      fixedLine: _t(scene?.line),
+      mood: _t(scene?.mood),
+      deadlineMs: urgent ? urgentWindowMs : null,
+    );
   }
 
   HutTurn _enterFreeTalk() {
     _pending = null;
+    _currentScene = null;
     _refreshCast();
     final e = _firstTriggerable();
     if (e != null) {
       _pending = e;
-      final scene = e.scenes.isEmpty ? null : e.scenes.first;
-      final phase = e.urgent ? HutPhase.timedChoice : HutPhase.choice;
-      return HutTurn(
-        phase: phase,
-        event: e,
-        scene: scene,
-        choices: _availableChoices(scene),
-        stage: _t(scene?.stage),
-        speaker: _state.cast.isEmpty ? null : _state.cast.first,
-        lineHint: _t(scene?.lineHint),
-        fixedLine: _t(scene?.line),
-        mood: _t(scene?.mood),
-        deadlineMs: e.urgent ? urgentWindowMs : null,
-      );
+      _currentScene = e.scenes.isEmpty ? null : e.scenes.first;
+      return _turnForCurrent();
     }
     if (_state.cast.isEmpty) {
       return HutTurn(
@@ -138,11 +169,12 @@ class HutEngine {
     );
   }
 
-  /// 玩家选了第 [index] 个选项。
+  /// 玩家选了第 [index] 个选项。结算的是当前场景指针指着的场景——
+  /// UI 展示的选项来自它，效果与 next 也必须来自它。
   HutTurn choose(int index) {
     final e = _pending;
     if (e == null) throw StateError('当前没有等待中的选项');
-    final scene = e.scenes.isEmpty ? null : e.scenes.first;
+    final scene = _currentScene;
     final choices = _availableChoices(scene);
     if (index < 0 || index >= choices.length) {
       throw RangeError('选项下标越界');
@@ -152,23 +184,14 @@ class HutEngine {
     if (e.once) {
       _state.done.add(e.id);
     }
-    // 跳到下一场景（同事件内）。
+    // 跳到下一场景（同事件内），指针跟着走。
     final next = _sceneById(picked.next, e);
     if (next != null) {
-      _pending = e;
-      return HutTurn(
-        phase: HutPhase.choice,
-        event: e,
-        scene: next,
-        choices: _availableChoices(next),
-        stage: _t(next.stage),
-        speaker: _state.cast.isEmpty ? null : _state.cast.first,
-        lineHint: _t(next.lineHint),
-        fixedLine: _t(next.line),
-        mood: _t(next.mood),
-      );
+      _currentScene = next;
+      return _turnForCurrent();
     }
     _pending = null;
+    _currentScene = null;
     return HutTurn(phase: HutPhase.transition);
   }
 
@@ -176,8 +199,7 @@ class HutEngine {
   HutTurn timeoutPick() {
     final e = _pending;
     if (e == null) throw StateError('当前没有等待中的选项');
-    final scene = e.scenes.isEmpty ? null : e.scenes.first;
-    final choices = _availableChoices(scene);
+    final choices = _availableChoices(_currentScene);
     if (choices.isEmpty) return HutTurn(phase: HutPhase.transition);
     final picked = _random.nextInt(choices.length);
     final turn = choose(picked);

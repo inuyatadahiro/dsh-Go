@@ -37,6 +37,7 @@ class HutSnapshot {
     this.cast = const [],
     this.speaker,
     this.spriteAsset,
+    this.transitionSeq = 0,
   });
 
   final String npcId;
@@ -68,6 +69,9 @@ class HutSnapshot {
   /// 当前说话人的立绘资源（缺图时为 null，舞台留白）。
   final String? spriteAsset;
 
+  /// 事件结束的次数：每次 +1，UI 用它做一次换场黑场淡入（掩盖状态切换）。
+  final int transitionSeq;
+
   bool get needsChoice => phase == HutPhase.choice || phase == HutPhase.timedChoice;
   bool get isUrgent => phase == HutPhase.timedChoice;
   bool get isNarration => phase == HutPhase.narration;
@@ -97,6 +101,7 @@ class HutRoomController extends Notifier<HutRoomState> {
   final Map<String, HutSpriteBook?> _books = {};
   String? _active;
   String _packId = 'hut';
+  int _transitionSeq = 0;
 
   @override
   HutRoomState build() => const HutRoomState();
@@ -133,14 +138,21 @@ class HutRoomController extends Notifier<HutRoomState> {
           time: 'morning',
         );
         final raw = prefs.getString(_key(id));
+        HutEngineSave? restored;
         if (raw != null) {
-          hut = HutEngineSave.decode(raw, rules).state;
+          restored = HutEngineSave.decode(raw, rules);
+          hut = restored.state;
         }
         _books[id] = await HutSpriteBook.load(id);
+        final engine = HutEngine(rules: rules, state: hut, locale: locale);
+        // 恢复「进行到哪个事件的哪个场景」，否则重启必回事件开头。
+        if (restored != null) {
+          engine.restorePointer(restored.pendingEvent, restored.currentScene);
+        }
         _boxes[id] = HutSandbox(
           npcId: id,
           persona: persona,
-          engine: HutEngine(rules: rules, state: hut, locale: locale),
+          engine: engine,
         );
       }
       _active = npcs.isEmpty ? null : '${npcs.first['id']}';
@@ -163,10 +175,18 @@ class HutRoomController extends Notifier<HutRoomState> {
     _publish(b.engine.start());
   }
 
+  /// transition 是瞬时态：事件一结束就直接进入下一帧 freeTalk，
+  /// 不把玩家晾在一个没有任何入口的中间态（旧行为只能杀进程）。
+  HutTurn _settle(HutEngine engine, HutTurn turn) {
+    if (turn.phase != HutPhase.transition) return turn;
+    _transitionSeq++;
+    return engine.start();
+  }
+
   Future<void> pick(int index) async {
     final b = box;
     if (b == null) return;
-    final turn = b.engine.choose(index);
+    final turn = _settle(b.engine, b.engine.choose(index));
     _publish(turn);
     _scene?.rotate();
     await _save();
@@ -175,7 +195,7 @@ class HutRoomController extends Notifier<HutRoomState> {
   Future<void> timeout() async {
     final b = box;
     if (b == null || !(state.snapshot?.isUrgent ?? false)) return;
-    _publish(b.engine.timeoutPick());
+    _publish(_settle(b.engine, b.engine.timeoutPick()));
     await _save();
   }
 
@@ -271,6 +291,7 @@ class HutRoomController extends Notifier<HutRoomState> {
         cast: _scene?.cast ?? const [],
         speaker: _scene?.speaker ?? b.npcId,
         spriteAsset: _books[b.npcId]?.assetFor(turn.mood),
+        transitionSeq: _transitionSeq,
       ),
     );
   }
@@ -284,6 +305,8 @@ class HutRoomController extends Notifier<HutRoomState> {
       rulesId: b.engine.rules.id,
       rulesVersion: b.engine.rules.version,
       state: b.engine.state,
+      pendingEvent: b.engine.pendingEventId,
+      currentScene: b.engine.currentSceneId,
     );
     await prefs.setString(_key(b.npcId), encodeSave(save));
   }

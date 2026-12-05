@@ -57,7 +57,11 @@ class HutOverlay extends ConsumerWidget {
                   onPick: (i) => ctrl.pick(i),
                 ),
               ),
-            if (snap.phase == HutPhase.narration && snap.choices.isEmpty)
+            // 等待入口：旁白（没人）和 freeTalk（有人但没事件）时都要有，
+            // 否则时间永远不走、下一天的事件永远不触发。
+            if ((snap.phase == HutPhase.narration ||
+                    snap.phase == HutPhase.freeTalk) &&
+                snap.choices.isEmpty)
               Positioned(
                 left: 0,
                 right: 0,
@@ -67,8 +71,48 @@ class HutOverlay extends ConsumerWidget {
                   onPick: (_) => ctrl.wait(),
                 ),
               ),
+            // 事件结束时的一次黑场淡入：掩盖 transition 的状态切换。
+            if (snap.transitionSeq > 0)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: _FadeVeil(key: ValueKey(snap.transitionSeq)),
+                ),
+              ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// 一次性的黑场：出现即满黑，300ms 淡出后不再绘制。
+class _FadeVeil extends StatefulWidget {
+  const _FadeVeil({super.key});
+
+  @override
+  State<_FadeVeil> createState() => _FadeVeilState();
+}
+
+class _FadeVeilState extends State<_FadeVeil>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 320),
+    value: 1,
+  )..reverse();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (context, _) => ColoredBox(
+        color: Color.fromARGB((_c.value * 255).round(), 0, 0, 0),
       ),
     );
   }

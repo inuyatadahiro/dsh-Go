@@ -18,6 +18,9 @@ class HutEngineSave {
     required this.state,
     this.timed,
     this.log = const [],
+    this.pendingEvent,
+    this.currentScene,
+    this.sandbox,
   });
 
   final String packId;
@@ -26,6 +29,14 @@ class HutEngineSave {
   final HutState state;
   final Map<String, Object?>? timed;
   final List<String> log;
+
+  /// 进行中的事件 id 与当前场景 id：不存的话重启必回事件开头，
+  /// 且 choose() 的场景指针无从恢复。
+  final String? pendingEvent;
+  final String? currentScene;
+
+  /// 本 NPC 沙盒的序列化（上下文行 + LINE 会话），见 HutSandbox.toJson。
+  final Map<String, Object?>? sandbox;
 
   Map<String, Object?> toJson() => {
         'schema': hutSaveSchema,
@@ -41,6 +52,9 @@ class HutEngineSave {
         'cast': state.cast,
         if (timed != null) 'timed': timed,
         if (log.isNotEmpty) 'log': log,
+        if (pendingEvent != null) 'pending_event': pendingEvent,
+        if (currentScene != null) 'scene': currentScene,
+        if (sandbox != null) 'sandbox': sandbox,
       };
 
   static HutEngineSave decode(String raw, HutRules rules) {
@@ -70,6 +84,9 @@ class HutEngineSave {
       ),
       timed: m['timed'] as Map<String, Object?>?,
       log: (m['log'] as List?)?.map((e) => '$e').toList() ?? const [],
+      pendingEvent: m['pending_event'] as String?,
+      currentScene: m['scene'] as String?,
+      sandbox: (m['sandbox'] as Map?)?.cast<String, Object?>(),
     );
   }
 }
