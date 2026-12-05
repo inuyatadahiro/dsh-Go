@@ -108,6 +108,7 @@ class _HutPhoneDockState extends ConsumerState<HutPhoneDock> {
                       key: ValueKey(_threadNpc),
                       npcId: _threadNpc!,
                       onFailed: () => _showToast('没发出去，再试试'),
+                      onStoredOnly: () => _showToast('消息存下了，但模型暂时回不了'),
                     )
                   : _inLine
                       ? _LineContacts(
@@ -442,10 +443,11 @@ class _Avatar extends StatelessWidget {
 /// LINE 会话：气泡 + 输入。发送写入对方沙盒；回复（阶段4）到达后
 /// 会经 contacts 刷新自动出现在这里。
 class _LineThread extends ConsumerStatefulWidget {
-  const _LineThread({super.key, required this.npcId, required this.onFailed});
+  const _LineThread({super.key, required this.npcId, required this.onFailed, required this.onStoredOnly});
 
   final String npcId;
   final VoidCallback onFailed;
+  final VoidCallback onStoredOnly;
 
   @override
   ConsumerState<_LineThread> createState() => _LineThreadState();
@@ -486,10 +488,17 @@ class _LineThreadState extends ConsumerState<_LineThread> {
     setState(() => _sending = true);
     _input.clear();
     final ctrl = ref.read(hutRoomProvider.notifier);
-    final stored = await ctrl.sendLineMessage(widget.npcId, text);
+    final result = await ctrl.sendLineMessage(widget.npcId, text);
     if (!mounted) return;
     setState(() => _sending = false);
-    if (!stored) widget.onFailed();
+    switch (result) {
+      case HutLineSendResult.failed:
+        widget.onFailed();
+      case HutLineSendResult.storedOnly:
+        widget.onStoredOnly();
+      case HutLineSendResult.replied:
+        break;
+    }
     await ctrl.markThreadRead(widget.npcId);
     _toBottom();
   }

@@ -126,6 +126,73 @@ class HutChatThread {
   }
 }
 
+/// 发送一条 LINE 消息的结果。
+enum HutLineSendResult {
+  /// 存下了，且模型回了。
+  replied,
+
+  /// 存下了，但暂时没有回复（没配 key / 网关未注册 / 模型失败）。
+  storedOnly,
+
+  /// 没存下（NPC 不存在或空消息）。
+  failed,
+}
+
+/// 模型回复网关：由宿主（伙伴小屋页）注册，走 app 现成的模型通道。
+/// hut 层只负责组装信封与沙盒记账，不直接碰网络与 key。
+typedef HutLineReplyFn = Future<String?> Function({
+  required String system,
+  required List<HutChatMessage> history,
+  required String userText,
+});
+
+String hutSlotLabel(String time) => switch (time) {
+      'morning' => '早',
+      'noon' => '午',
+      _ => '夜',
+    };
+
+/// 组装一次 LINE 请求的系统提示（信封）。
+///
+/// 状态头（时间 / 地点 / 距离 / 正在做什么 / 关系档位）全部由 controller
+/// 从引擎状态生成，是事实——模型不许猜自己在哪、在干嘛。
+/// [facts] 只放引擎可计算的时间事实（上次消息何时发、何时已读、隔了多久），
+/// 主动消息的心跳触发靠它成立；NPC 不会因此「知道」事实之外的事。
+String buildLineEnvelope({
+  required String persona,
+  required String tier,
+  required int day,
+  required String time,
+  required String location,
+  required String distance,
+  required String activity,
+  String? facts,
+  bool proactive = false,
+}) {
+  final b = StringBuffer()
+    ..writeln('«line»')
+    ..writeln('你正在用 LINE 和玩家发消息。下面是引擎给出的当前状态，是事实，不要怀疑、不要改写、不要在消息里复述这段状态：')
+    ..writeln('- 时间：第 $day 天（${hutSlotLabel(time)}）')
+    ..writeln('- 你在哪：$location')
+    ..writeln('- 你和玩家的距离：$distance')
+    ..writeln('- 你正在做什么：$activity')
+    ..writeln('- 你们现在的关系档位：$tier');
+  if (facts != null) {
+    b
+      ..writeln('[事实]')
+      ..writeln(facts);
+  }
+  if (proactive) {
+    b.writeln('这次是你主动给他发消息（心跳触发）。依据上面的状态与事实，只输出你要发的那一条消息本身。');
+  }
+  b
+    ..writeln()
+    ..writeln(persona)
+    ..writeln()
+    ..writeln('输出要求：只输出这一条消息本身，简短，像真人发 LINE。不要替玩家说话，不要描写场景，不要推进剧情，不要解释你在扮演。');
+  return b.toString();
+}
+
 /// 联系人列表项：controller 从沙盒拍出来给 UI 消费。
 class HutContact {
   const HutContact({

@@ -26,6 +26,7 @@ class HutSnapshot {
     required this.phase,
     required this.persona,
     this.line,
+    this.lineHint,
     this.stage,
     this.mood,
     this.choices = const [],
@@ -49,7 +50,15 @@ class HutSnapshot {
   final int totalDays;
   final HutPhase phase;
   final String persona;
+
+  /// 只有规则包写死的台词（fixedLine）才进这里。
+  /// lineHint 是给模型的场景说明，永远不能当台词显示——
+  /// 之前 line = fixedLine ?? lineHint，74 个场景全是 hint，
+  /// 字幕一直在念场景说明，模型的台词反而被压掉。
   final String? line;
+
+  /// 给模型的场景说明：喂模型用，不展示。
+  final String? lineHint;
   final String? stage;
   final String? mood;
   final List<String> choices;
@@ -128,6 +137,10 @@ class HutRoomController extends Notifier<HutRoomState> {
   /// 引擎 tick：每次玩家动作（选项/等待/换天/发消息）+1。
   /// 主动消息的「等了多久」只认这个计数，不认模型感觉。
   int _tick = 0;
+
+  /// LINE 回复网关：宿主页面注册（走 app 现成的模型通道）。
+  /// 没注册 / 没 key 时消息只落盘不回复，不伪造台词。
+  HutLineReplyFn? replyFn;
 
   String get _sceneKey => 'hut_scene_$_packId';
 
@@ -331,13 +344,33 @@ class HutRoomController extends Notifier<HutRoomState> {
     );
   }
 
+  /// 信封里的「他在哪 / 离多远 / 在干嘛」：全部从引擎状态推，
+  /// 不许模型自己猜。距离只给档位，不给假精确数字。
+  ({String location, String distance, String activity}) _lineContextFor(
+    HutSandbox b,
+  ) {
+    final s = b.engine.state;
+    final inScene = _scene?.cast.contains(b.npcId) ?? false;
+    return (
+      location: inScene ? (_scene?.location ?? b.location) : b.location,
+      distance: inScene ? '就在附近（同一个地方）' : '不在身边（隔着一段距离）',
+      activity: b.engine.pendingEventId != null
+          ? '正忙着手边的事'
+          : switch (s.time) {
+              'morning' => '在工地干活',
+              'noon' => '在午休',
+              _ => '在休息',
+            },
+    );
+  }
+
   /// 玩家在 LINE 里给某个 NPC 发一条消息：写入他的沙盒（私有），
-  /// 同时进他的模型上下文。回复由 replyFn（阶段4 接模型）补；
-  /// 没有网关时消息照样存下，只是暂时没有回复。
-  Future<bool> sendLineMessage(String npcId, String text) async {
+  /// 同时进他的模型上下文；有网关时立刻组装信封向模型要一句回复，
+  /// 回复同样只写回他的沙盒。没有网关时消息照样存下，只是不回复。
+  Future<HutLineSendResult> sendLineMessage(String npcId, String text) async {
     final b = _boxes[npcId];
     final t = text.trim();
-    if (b == null || t.isEmpty) return false;
+    if (b == null || t.isEmpty) return HutLineSendResult.failed;
     _tick++;
     final s = b.engine.state;
     b.chat.add(HutChatMessage(fromNpc: false, text: t, day: s.day, time: s.time));
@@ -346,7 +379,36 @@ class HutRoomController extends Notifier<HutRoomState> {
     b.push(HutLine(speaker: 'player', text: t, day: s.day));
     await _saveBox(npcId);
     _refreshContacts();
-    return true;
+
+    final fn = replyFn;
+    if (fn == null) return HutLineSendResult.storedOnly;
+    final ctx = _lineContextFor(b);
+    final raw = await fn(
+      system: buildLineEnvelope(
+        persona: b.persona,
+        tier: b.tier,
+        day: s.day,
+        time: s.time,
+        location: ctx.location,
+        distance: ctx.distance,
+        activity: ctx.activity,
+      ),
+      history: List.unmodifiable(b.chat.messages),
+      userText: t,
+    );
+    final reply = raw == null ? '' : guardNpcLineFor(npcId, raw).trim();
+    if (reply.isEmpty) {
+      await _saveBox(npcId);
+      return HutLineSendResult.storedOnly;
+    }
+    final now = b.engine.state;
+    b.chat.add(HutChatMessage(fromNpc: true, text: reply, day: now.day, time: now.time));
+    b.chat.lastNpcTick = _tick;
+    b.chat.lastContactTick = _tick;
+    b.push(HutLine(speaker: 'npc', text: reply, day: now.day));
+    await _saveBox(npcId);
+    _refreshContacts();
+    return HutLineSendResult.replied;
   }
 
   /// 打开会话 = 已读：清未读，并把「已读于哪个 tick」记下来
@@ -370,10 +432,14 @@ class HutRoomController extends Notifier<HutRoomState> {
   }
 
   /// 模型输出过一遍校验：替别人说话的句子被截掉。
-  String guardNpcLine(String raw) {
+  String guardNpcLine(String raw) =>
+      _active == null ? raw : guardNpcLineFor(_active!, raw);
+
+  /// 同上，但按指定的说话人算「别人」（LINE 里聊的未必是舞台上的活跃 NPC）。
+  String guardNpcLineFor(String npcId, String raw) {
     final others = [
       for (final id in _boxes.keys)
-        if (id != _active) id,
+        if (id != npcId) id,
     ];
     return sanitizeNpcLine(raw, others);
   }
@@ -449,7 +515,8 @@ class HutRoomController extends Notifier<HutRoomState> {
         totalDays: e.rules.days,
         phase: turn.phase,
         persona: b.persona,
-        line: turn.fixedLine ?? turn.lineHint,
+        line: turn.fixedLine,
+        lineHint: turn.lineHint,
         stage: turn.stage,
         mood: turn.mood,
         choices: [

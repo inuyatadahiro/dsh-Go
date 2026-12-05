@@ -36,6 +36,7 @@ import '../../companion/companion_pack.dart';
 import '../../companion/companion_reply.dart';
 import '../../companion/companion_signal_consent.dart';
 import '../../companion/companion_signals.dart';
+import '../../hut/hut_line.dart';
 import '../../hut/hut_overlay.dart';
 import '../../hut/hut_phone.dart';
 import '../../hut/hut_room_controller.dart';
@@ -2444,6 +2445,43 @@ class _CompanionPageState extends ConsumerState<CompanionPage>
     return sources;
   }
 
+  /// hut LINE 的回复网关：走小屋轻量模式同一条模型通道
+  /// （streamCompanionReply + 设置里的 DeepSeek key + 同一个 client 工厂）。
+  /// 信封由 hut controller 组装（状态头来自引擎），这里只负责把
+  /// 沙盒会话翻成 CompanionLine 发出去、把回复原文带回来；
+  /// 台词校验（代写拦截）在 controller 的 guardNpcLineFor 里做。
+  Future<String?> _hutLineReply({
+    required String system,
+    required List<HutChatMessage> history,
+    required String userText,
+  }) async {
+    final key = ref.read(settingsProvider).apiKey.trim();
+    if (key.isEmpty) return null;
+    final client = ref.read(companionLightClientProvider)();
+    try {
+      final buf = StringBuffer();
+      await for (final delta in streamCompanionReply(
+        client: client,
+        apiKey: key,
+        system: system,
+        lines: [
+          for (final m in history)
+            m.fromNpc ? CompanionLine.her(m.text) : CompanionLine.user(m.text),
+          CompanionLine.user(userText),
+        ],
+        maxTokens: 300,
+      )) {
+        buf.write(delta);
+      }
+      final text = buf.toString().trim();
+      return text.isEmpty ? null : text;
+    } on Object {
+      return null;
+    } finally {
+      client.close();
+    }
+  }
+
   Future<void> _send() => _submitLine(_input.text);
 
   /// [raw] said in her room: typed, or a view of hers answered in her log.
@@ -3952,8 +3990,10 @@ class _CompanionPageState extends ConsumerState<CompanionPage>
     final hutSnap = ref.watch(hutRoomProvider).snapshot;
     if (hutOn && hutSnap == null && !_hutStarting) {
       _hutStarting = true;
+      final hutCtrl = ref.read(hutRoomProvider.notifier);
+      hutCtrl.replyFn = _hutLineReply;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        ref.read(hutRoomProvider.notifier).startBundled();
+        hutCtrl.startBundled();
       });
     }
     final navSpace = navShown ? CompanionSectionNav.height + 10 : 0.0;
