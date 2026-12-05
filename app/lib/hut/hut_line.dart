@@ -193,6 +193,49 @@ String buildLineEnvelope({
   return b.toString();
 }
 
+/// 主动消息（心跳）的性格参数：包在 manifest 的 npcs[].proactive 里给，
+/// 缺省用保守值。jealousy 只决定「怎么表达」，触发与否归引擎的 tick 事实。
+class HutProactiveTraits {
+  const HutProactiveTraits({
+    this.enabled = true,
+    this.maxPerDay = 2,
+    this.cooldownTicks = 4,
+    this.idleTicks = 3,
+    this.readGapTicks = 2,
+    this.jealousy = 'quiet',
+  });
+
+  final bool enabled;
+
+  /// 每天最多主动发几条（引擎侧硬预算，谁也突破不了）。
+  final int maxPerDay;
+
+  /// 发过一条之后至少隔多少 tick 才能再发。
+  final int cooldownTicks;
+
+  /// 多久没联系才算「太久没说话」，可以触发闲聊式心跳。
+  final int idleTicks;
+
+  /// 已读不回隔多少 tick 触发追发。
+  final int readGapTicks;
+
+  /// 吃醋的表达方式：quiet（变安静/试探）/ direct（直接问）/ none（不吃醋）。
+  final String jealousy;
+
+  static HutProactiveTraits fromJson(Map<String, Object?>? m) {
+    if (m == null) return const HutProactiveTraits();
+    int i(String k, int d) => (m[k] as num?)?.toInt() ?? d;
+    return HutProactiveTraits(
+      enabled: m['enabled'] != false,
+      maxPerDay: i('maxPerDay', 2),
+      cooldownTicks: i('cooldownTicks', 4),
+      idleTicks: i('idleTicks', 3),
+      readGapTicks: i('readGapTicks', 2),
+      jealousy: '${m['jealousy'] ?? 'quiet'}',
+    );
+  }
+}
+
 /// 联系人列表项：controller 从沙盒拍出来给 UI 消费。
 class HutContact {
   const HutContact({

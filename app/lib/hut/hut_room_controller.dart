@@ -8,6 +8,7 @@
 
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -16,6 +17,7 @@ import 'engine/model.dart';
 import 'hut_engine.dart';
 import 'hut_line.dart';
 import 'hut_sandbox.dart';
+import 'hut_settings.dart';
 import 'hut_sprites.dart';
 
 class HutSnapshot {
@@ -134,6 +136,9 @@ class HutRoomController extends Notifier<HutRoomState> {
   /// NPC 显示名（manifest 提供），通讯录用。
   final Map<String, String> _names = {};
 
+  /// 每 NPC 的主动消息性格参数（manifest 的 npcs[].proactive）。
+  final Map<String, HutProactiveTraits> _traits = {};
+
   /// 引擎 tick：每次玩家动作（选项/等待/换天/发消息）+1。
   /// 主动消息的「等了多久」只认这个计数，不认模型感觉。
   int _tick = 0;
@@ -170,9 +175,14 @@ class HutRoomController extends Notifier<HutRoomState> {
 
       _boxes.clear();
       _names.clear();
+      _traits.clear();
       for (final n in npcs) {
         final id = '${n['id']}';
         _names[id] = '${n['name'] ?? id}';
+        final proactive = n['proactive'];
+        _traits[id] = HutProactiveTraits.fromJson(
+          proactive is Map ? proactive.cast<String, Object?>() : null,
+        );
         final persona = await rootBundle.loadString('assets/hut/${n['persona']}');
         var hut = HutState(
           day: 1,
@@ -281,6 +291,7 @@ class HutRoomController extends Notifier<HutRoomState> {
     _scene?.rotate();
     _publish(turn);
     await _save();
+    await _evaluateProactive();
   }
 
   Future<void> timeout() async {
@@ -292,6 +303,7 @@ class HutRoomController extends Notifier<HutRoomState> {
     final rec = b.engine.lastTimeout;
     if (rec != null) _logFor(b.npcId, 'timeout ${jsonEncode(rec.toJson())}');
     await _save();
+    await _evaluateProactive();
   }
 
   /// 玩家插话：只进本沙盒上下文。
@@ -431,6 +443,107 @@ class HutRoomController extends Notifier<HutRoomState> {
     }
   }
 
+  // ── 主动消息（心跳，实验功能）─────────────────────────────
+
+  /// 每个引擎 tick（选项/超时/等待/换天）结束后评估一次，最多触发一条。
+  ///
+  /// 纪律（硬规则，不是风格建议）：
+  ///   · 触发只认引擎的 tick 事实：多久没联系、消息何时发、何时已读、隔了多久；
+  ///   · 吃醋只能来自时间事实——NPC 永远不会「知道」玩家在和别人见面，
+  ///     除非那件事本来就在他的沙盒里；
+  ///   · 频率有引擎硬预算（每天上限 + 冷却），模型突破不了；
+  ///   · 他发出的主动消息写回他自己的沙盒：他记得自己发过、记得自己在等；
+  ///   · 每次触发都记日志（原因 + 当时状态），进存档 log 通道。
+  Future<void> _evaluateProactive() async {
+    final fn = replyFn;
+    if (fn == null) return;
+    if (!ref.read(hutProactiveProvider)) return;
+    for (final b in _boxes.values) {
+      final traits = _traits[b.npcId] ?? const HutProactiveTraits();
+      if (!traits.enabled || !_isMet(b)) continue;
+      // 正在当面进行他的事件时不发 LINE——人就在跟前。
+      if (b.npcId == _active && b.engine.pendingEventId != null) continue;
+      final chat = b.chat;
+      final s = b.engine.state;
+      if (chat.proactiveDay != s.day) {
+        chat.proactiveDay = s.day;
+        chat.proactiveCount = 0;
+      }
+      if (chat.proactiveCount >= traits.maxPerDay) continue;
+      if (_tick < chat.cooldownUntil) continue;
+
+      // 触发判据（优先级：已读不回 > 太久没联系）。
+      String? kind;
+      String? facts;
+      final readGap = _tick - chat.lastReadTick;
+      if (traits.jealousy != 'none' &&
+          chat.lastNpcTick >= 0 &&
+          chat.lastReadTick >= chat.lastNpcTick &&
+          chat.lastPlayerTick < chat.lastNpcTick &&
+          readGap >= traits.readGapTicks) {
+        kind = 'left_on_read';
+        facts = '你上次给他发的消息是在第 ${chat.lastNpcDay} 天（${hutSlotLabel(chat.lastNpcTime)}），'
+            '他已经读了，但到现在（第 ${s.day} 天）隔了 $readGap 个时段一直没有回复。'
+            '你的反应方式：${traits.jealousy == 'direct' ? '可以直接问一句' : '不会质问，只会变得有点安静、试探性地搭话'}。'
+            '注意：你只知道「他读了没回」这一件事，不知道他在忙什么，'
+            '不许编造他在哪里、和谁在一起。';
+      } else {
+        final idleGap =
+            chat.lastContactTick < 0 ? _tick : _tick - chat.lastContactTick;
+        if (idleGap >= traits.idleTicks) {
+          kind = 'idle';
+          facts = chat.lastContactTick < 0
+              ? '你们还没有通过 LINE 聊过天。现在是第 ${s.day} 天（${hutSlotLabel(s.time)}）。'
+              : '你们已经有 $idleGap 个时段没有通过 LINE 说话了。'
+                  '现在是第 ${s.day} 天（${hutSlotLabel(s.time)}）。';
+        }
+      }
+      if (kind == null) continue;
+
+      final ctx = _lineContextFor(b);
+      final raw = await fn(
+        system: buildLineEnvelope(
+          persona: b.persona,
+          tier: b.tier,
+          day: s.day,
+          time: s.time,
+          location: ctx.location,
+          distance: ctx.distance,
+          activity: ctx.activity,
+          facts: facts,
+          proactive: true,
+        ),
+        history: List.unmodifiable(chat.messages),
+        userText: '（系统提示：现在由你主动发一条 LINE 消息。只输出消息本身。）',
+      );
+      final text = raw == null ? '' : guardNpcLineFor(b.npcId, raw).trim();
+      if (text.isEmpty) continue; // 模型没给出：不伪造、不记账，下个 tick 再评估。
+
+      chat.add(HutChatMessage(
+        fromNpc: true,
+        text: text,
+        day: s.day,
+        time: s.time,
+        proactive: true,
+      ));
+      chat.unread++;
+      chat.lastNpcTick = _tick;
+      chat.cooldownUntil = _tick + traits.cooldownTicks;
+      chat.proactiveCount++;
+      // 他记得自己发过、也记得自己在等——写进他的沙盒上下文。
+      b.push(HutLine(speaker: 'npc', text: text, day: s.day));
+      _logFor(
+        b.npcId,
+        'proactive:$kind tick=$_tick day=${s.day} time=${s.time} '
+        'count=${chat.proactiveCount}/${traits.maxPerDay}',
+      );
+      debugPrint('[hut] proactive $kind -> ${b.npcId} (tick $_tick, day ${s.day})');
+      await _saveBox(b.npcId);
+      _refreshContacts();
+      return; // 一个 tick 最多触发一条主动消息。
+    }
+  }
+
   /// 模型输出过一遍校验：替别人说话的句子被截掉。
   String guardNpcLine(String raw) =>
       _active == null ? raw : guardNpcLineFor(_active!, raw);
@@ -459,6 +572,7 @@ class HutRoomController extends Notifier<HutRoomState> {
     _tick++;
     _publish(b.engine.advanceTime());
     await _save();
+    await _evaluateProactive();
   }
 
   Future<void> nextDay() async {
@@ -467,6 +581,7 @@ class HutRoomController extends Notifier<HutRoomState> {
     _tick++;
     _publish(b.engine.nextDay());
     await _save();
+    await _evaluateProactive();
   }
 
   /// 一局结束（死亡 / 坏结局 / 玩家主动重开）：清空所有沙盒与存档。

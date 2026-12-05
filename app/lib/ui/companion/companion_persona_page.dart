@@ -128,6 +128,14 @@ class _CompanionPersonaPageState extends ConsumerState<CompanionPersonaPage> {
                 onChanged: (on) => ref.read(companionMatureProvider.notifier).set(on),
               ),
             ),
+            SettingsTile(
+              title: '角色主动消息（实验）',
+              subtitle: '只在挂载包模式生效。角色会按引擎记录的时间事实主动发 LINE：太久没联系，或消息已读未回。频率有引擎预算上限；角色不会因此知道事实之外的事。',
+              trailing: Switch(
+                value: ref.watch(hutProactiveProvider),
+                onChanged: (on) => ref.read(hutProactiveProvider.notifier).set(on),
+              ),
+            ),
             FormFieldGroup(
               children: [
                 FormFieldBlock(
