@@ -14,6 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'engine/model.dart';
 import 'hut_engine.dart';
+import 'hut_line.dart';
 import 'hut_sandbox.dart';
 import 'hut_sprites.dart';
 
@@ -95,6 +96,7 @@ class HutRoomState {
     this.error,
     this.npcIds = const [],
     this.activeNpc,
+    this.contacts = const [],
   });
 
   final HutSnapshot? snapshot;
@@ -102,6 +104,9 @@ class HutRoomState {
   final String? error;
   final List<String> npcIds;
   final String? activeNpc;
+
+  /// 手机 LINE 的联系人（含未读数与会话），随每次发布一并刷新。
+  final List<HutContact> contacts;
 }
 
 class HutRoomController extends Notifier<HutRoomState> {
@@ -116,6 +121,13 @@ class HutRoomController extends Notifier<HutRoomState> {
 
   /// 每 NPC 的运行日志（超时记录、主动消息触发等），随存档落盘。
   final Map<String, List<String>> _logs = {};
+
+  /// NPC 显示名（manifest 提供），通讯录用。
+  final Map<String, String> _names = {};
+
+  /// 引擎 tick：每次玩家动作（选项/等待/换天/发消息）+1。
+  /// 主动消息的「等了多久」只认这个计数，不认模型感觉。
+  int _tick = 0;
 
   String get _sceneKey => 'hut_scene_$_packId';
 
@@ -144,8 +156,10 @@ class HutRoomController extends Notifier<HutRoomState> {
       final prefs = await SharedPreferences.getInstance();
 
       _boxes.clear();
+      _names.clear();
       for (final n in npcs) {
         final id = '${n['id']}';
+        _names[id] = '${n['name'] ?? id}';
         final persona = await rootBundle.loadString('assets/hut/${n['persona']}');
         var hut = HutState(
           day: 1,
@@ -170,10 +184,11 @@ class HutRoomController extends Notifier<HutRoomState> {
           engine.restorePointer(restored.pendingEvent, restored.currentScene);
         }
         _logs[id] = List<String>.from(restored?.log ?? const []);
-        // 恢复沙盒上下文（对话行），与引擎状态一起回来。
+        // 恢复沙盒上下文（对话行 + LINE 会话），与引擎状态一起回来。
         var sandboxLines = const <HutLine>[];
         String? sandboxLoc;
         String? sandboxTime;
+        HutChatThread? sandboxChat;
         final sb = restored?.sandbox;
         if (sb != null) {
           sandboxLines = [
@@ -182,6 +197,10 @@ class HutRoomController extends Notifier<HutRoomState> {
           ];
           sandboxLoc = sb['location'] as String?;
           sandboxTime = sb['time'] as String?;
+          final chatRaw = sb['chat'];
+          if (chatRaw is Map) {
+            sandboxChat = HutChatThread.fromJson(chatRaw.cast<String, Object?>());
+          }
         }
         _boxes[id] = HutSandbox(
           npcId: id,
@@ -190,6 +209,7 @@ class HutRoomController extends Notifier<HutRoomState> {
           lines: sandboxLines,
           location: sandboxLoc ?? '社宅',
           time: sandboxTime ?? 'morning',
+          chat: sandboxChat,
         );
       }
       _active = npcs.isEmpty ? null : '${npcs.first['id']}';
@@ -242,6 +262,7 @@ class HutRoomController extends Notifier<HutRoomState> {
   Future<void> pick(int index) async {
     final b = box;
     if (b == null) return;
+    _tick++;
     final turn = _settle(b.engine, b.engine.choose(index));
     // 先轮转再拍快照：rotate 在 publish 之后的话，speaker 永远慢一拍。
     _scene?.rotate();
@@ -252,6 +273,7 @@ class HutRoomController extends Notifier<HutRoomState> {
   Future<void> timeout() async {
     final b = box;
     if (b == null || !(state.snapshot?.isUrgent ?? false)) return;
+    _tick++;
     _publish(_settle(b.engine, b.engine.timeoutPick()));
     // 超时随机必须真的写进存档（引擎文件头的承诺），之前 timed/log 从没落过盘。
     final rec = b.engine.lastTimeout;
@@ -271,6 +293,80 @@ class HutRoomController extends Notifier<HutRoomState> {
     _scene?.push(line);
     // 立刻刷新快照，否则公共层/上下文的变化要等下一次操作才显形。
     _republish();
+  }
+
+  // ── LINE 私聊 ─────────────────────────────────────────────
+
+  /// 「认识」的判据（引擎侧，不靠模型）：他的事件完成过、或日子已经推进、
+  /// 或正在他的事件里、或已经通过话。没满足的人不进通讯录。
+  bool _isMet(HutSandbox b) {
+    final s = b.engine.state;
+    return s.done.isNotEmpty ||
+        s.day > 1 ||
+        b.engine.pendingEventId != null ||
+        b.chat.messages.isNotEmpty;
+  }
+
+  List<HutContact> _contacts() => [
+        for (final b in _boxes.values)
+          HutContact(
+            npcId: b.npcId,
+            name: _names[b.npcId] ?? b.npcId,
+            met: _isMet(b),
+            unread: b.chat.unread,
+            avatarAsset: _books[b.npcId]?.assetFor(null),
+            messages: List.unmodifiable(b.chat.messages),
+          ),
+      ];
+
+  /// 只刷新联系人那一份状态（聊天变了但引擎没有新 turn 时用）。
+  void _refreshContacts() {
+    state = HutRoomState(
+      snapshot: state.snapshot,
+      ready: state.ready,
+      error: state.error,
+      npcIds: state.npcIds,
+      activeNpc: state.activeNpc,
+      contacts: _contacts(),
+    );
+  }
+
+  /// 玩家在 LINE 里给某个 NPC 发一条消息：写入他的沙盒（私有），
+  /// 同时进他的模型上下文。回复由 replyFn（阶段4 接模型）补；
+  /// 没有网关时消息照样存下，只是暂时没有回复。
+  Future<bool> sendLineMessage(String npcId, String text) async {
+    final b = _boxes[npcId];
+    final t = text.trim();
+    if (b == null || t.isEmpty) return false;
+    _tick++;
+    final s = b.engine.state;
+    b.chat.add(HutChatMessage(fromNpc: false, text: t, day: s.day, time: s.time));
+    b.chat.lastContactTick = _tick;
+    b.chat.lastPlayerTick = _tick;
+    b.push(HutLine(speaker: 'player', text: t, day: s.day));
+    await _saveBox(npcId);
+    _refreshContacts();
+    return true;
+  }
+
+  /// 打开会话 = 已读：清未读，并把「已读于哪个 tick」记下来
+  /// （主动消息的吃醋事实只认这个，不认别的）。
+  Future<void> markThreadRead(String npcId) async {
+    final b = _boxes[npcId];
+    if (b == null) return;
+    var changed = false;
+    if (b.chat.unread > 0) {
+      b.chat.unread = 0;
+      changed = true;
+    }
+    if (b.chat.lastNpcTick > b.chat.lastReadTick) {
+      b.chat.lastReadTick = _tick;
+      changed = true;
+    }
+    if (changed) {
+      await _saveBox(npcId);
+      _refreshContacts();
+    }
   }
 
   /// 模型输出过一遍校验：替别人说话的句子被截掉。
@@ -294,6 +390,7 @@ class HutRoomController extends Notifier<HutRoomState> {
   Future<void> wait() async {
     final b = box;
     if (b == null || !(b.engine.canWait)) return;
+    _tick++;
     _publish(b.engine.advanceTime());
     await _save();
   }
@@ -301,6 +398,7 @@ class HutRoomController extends Notifier<HutRoomState> {
   Future<void> nextDay() async {
     final b = box;
     if (b == null || (state.snapshot?.needsChoice ?? false)) return;
+    _tick++;
     _publish(b.engine.nextDay());
     await _save();
   }
@@ -344,6 +442,7 @@ class HutRoomController extends Notifier<HutRoomState> {
       ready: true,
       npcIds: _boxes.keys.toList(),
       activeNpc: b.npcId,
+      contacts: _contacts(),
       snapshot: HutSnapshot(
         npcId: b.npcId,
         day: s.day,

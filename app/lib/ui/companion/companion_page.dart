@@ -37,6 +37,7 @@ import '../../companion/companion_reply.dart';
 import '../../companion/companion_signal_consent.dart';
 import '../../companion/companion_signals.dart';
 import '../../hut/hut_overlay.dart';
+import '../../hut/hut_phone.dart';
 import '../../hut/hut_room_controller.dart';
 import '../../hut/hut_settings.dart';
 import '../../hut/hut_stage.dart';
@@ -4277,6 +4278,8 @@ class _CompanionPageState extends ConsumerState<CompanionPage>
               ),
             ),
           ),
+        // 挂载包模式的手机：右下角按钮 + 半屏浮窗，必须在最上层。
+        if (hutOn) const HutPhoneDock(),
       ],
     );
     if (!widget.sections) {

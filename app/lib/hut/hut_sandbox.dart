@@ -6,6 +6,7 @@
 import 'dart:collection';
 
 import 'hut_engine.dart';
+import 'hut_line.dart';
 
 /// 一条上下文：谁说的、说了什么。只保留最近 [capacity] 条。
 class HutLine {
@@ -27,13 +28,18 @@ class HutSandbox {
     List<HutLine>? lines,
     this.location = '社宅',
     this.time = 'morning',
-  }) : _lines = ListQueue<HutLine>.from(lines ?? const []);
+    HutChatThread? chat,
+  })  : _lines = ListQueue<HutLine>.from(lines ?? const []),
+        chat = chat ?? HutChatThread();
 
   static const capacity = 24;
 
   final String npcId;
   final String persona;
   final HutEngine engine;
+
+  /// 他的 LINE 会话：只属于这个沙盒，别的 NPC 看不到。
+  final HutChatThread chat;
 
   String location;
   String time;
@@ -50,7 +56,10 @@ class HutSandbox {
     }
   }
 
-  void clear() => _lines.clear();
+  void clear() {
+    _lines.clear();
+    chat.clear();
+  }
 
   /// 关系档位（由引擎数值推出，AI 只看到档位，看不到数值）。
   String get tier {
@@ -66,6 +75,7 @@ class HutSandbox {
         'location': location,
         'time': time,
         'lines': [for (final l in _lines) l.toJson()],
+        'chat': chat.toJson(),
       };
 }
 
